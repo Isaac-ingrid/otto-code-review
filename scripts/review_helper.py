@@ -7,6 +7,7 @@ import argparse
 import fnmatch
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -467,6 +468,13 @@ def collect_review_context(
     root = workspace.expanduser().resolve()
     if not root.is_dir():
         return {"contract_version": CONTRACT_VERSION, "status": "ERROR", "error": f"找不到目录：{workspace}"}
+
+    if shutil.which("git") is None:
+        return {
+            "contract_version": CONTRACT_VERSION,
+            "status": "ERROR",
+            "error": "未检测到 git 命令，请先安装 Git 并确保其位于 PATH 中。",
+        }
 
     rc, _, err = _run_git(root, ["rev-parse", "--is-inside-work-tree"])
     if rc != 0:

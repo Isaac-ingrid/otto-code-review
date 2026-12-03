@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPT_PATH = Path(__file__).resolve().parents[1] / "scripts" / "review_helper.py"
 SPEC = importlib.util.spec_from_file_location("otto_review_helper", SCRIPT_PATH)
@@ -190,6 +191,13 @@ class ReviewHelperTest(unittest.TestCase):
             self.assertEqual(set(by_path), {"big.py", "huge_new.py"})
             self.assertEqual(by_path["big.py"]["reason"], "existing_file_growing")
             self.assertEqual(by_path["huge_new.py"]["reason"], "new_file_over_limit")
+
+    def test_missing_git_binary_returns_clear_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(review_helper.shutil, "which", return_value=None):
+                report = review_helper.collect_review_context(Path(tmp))
+            self.assertEqual(report["status"], "ERROR")
+            self.assertIn("未检测到 git 命令", report["error"])
 
 
 if __name__ == "__main__":

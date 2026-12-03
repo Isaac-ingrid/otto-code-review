@@ -17,7 +17,7 @@
   <a href="#工作流程">工作流程</a> |
   <a href="#快速开始">快速开始</a> |
   <a href="#使用示例">使用示例</a> |
-  <a href="#能力边界">能力边界</a> |
+  <a href="#能力边界数据与隐私">边界与隐私</a> |
   <a href="#目录结构">目录结构</a>
 </p>
 
@@ -76,31 +76,31 @@
 
 ## 快速开始
 
-**前置条件**：Git 与 Python 3.10+（仅用标准库，无需 `pip install`）。仅当需要审查 GitHub PR 或解析 `.opencodereview/rule.json` 时，才需要可选安装 `ocr` CLI（`npm i -g @alibaba-group/open-code-review@latest`）。
+**前置条件**：Git 与 Python 3.10+（仅用标准库，无需 `pip install`）。**默认无需任何额外配置或 API Key。** 仅当需要审查 GitHub PR 或解析 `.opencodereview/rule.json` 时，才需要可选安装 `ocr` CLI（`npm i -g @alibaba-group/open-code-review@latest`）。
 
 ### 1. 安装 Skill
 
-克隆到项目 `.agents/skills/` 目录，或在 Antigravity 全局配置中挂载：
+**方式一：直接让 Agent 安装（推荐）**
+
+```text
+请帮我安装这个 Skill：https://github.com/Isaac-ingrid/otto-code-review
+```
+
+**方式二：命令行安装**（可选安装方式；仅 `npx` 本身依赖 Node.js，本 Skill 运行不依赖 Node.js）：
+
+```bash
+npx skills add Isaac-ingrid/otto-code-review
+```
+
+**方式三：手动克隆**到项目的 `.agents/skills/` 目录：
 
 ```bash
 git clone https://github.com/Isaac-ingrid/otto-code-review.git .agents/skills/otto-code-review
 ```
 
-也可在 `~/.gemini/config/skills.json` 中挂载包含本目录的上级文件夹：
-
-```json
-{
-  "entries": [
-    {
-      "path": "/path/to/your/skills-parent-dir"
-    }
-  ]
-}
-```
-
 ### 2. 本地验证采集脚本
 
-在任意 Git 仓库运行一条只读命令：
+在任意 Git 仓库运行一条只读命令（macOS/Linux 用 `python3`，Windows 用 `py -3` 或 `python`）：
 
 ```bash
 python .agents/skills/otto-code-review/scripts/review_helper.py --workspace .
@@ -114,7 +114,7 @@ python .agents/skills/otto-code-review/scripts/review_helper.py --workspace .
 python -m unittest discover -s .agents/skills/otto-code-review/tests -v
 ```
 
-**完成判定**：6 项单元测试全部通过（`OK`）。
+**完成判定**：7 项单元测试全部通过（`OK`）。
 
 ## 使用示例
 
@@ -140,12 +140,12 @@ python -m unittest discover -s .agents/skills/otto-code-review/tests -v
 列出已被 linter/测试接管或长期未复发的条目供我确认删除。
 ```
 
-## 能力边界
+## 能力边界、数据与隐私
 
 - **默认只读**：除非用户明确要求“review and fix”，绝不修改业务源码、测试断言或规范文档。
-- **只审已写代码，不审未动工方案**：面向真实 Diff 与测试，不替代方案设计阶段评审。
-- **不负责从零编写形式化模型**：脚本会探测仓库已有的 `formal/*.tla` 与 `verify-*` 并在触及高危协议时提示升级；需要从零搭建 Sweep Grid、有界 TLA+ 模型或隔离实证收据时，交由配套技能 [otto-formal-verify](https://github.com/Isaac-ingrid/otto-formal-verify)。
-- **`ocr` CLI 完全可选**：未安装 `ocr` 时，依然可以通过 `review_helper.py` 与宿主只读子 Agent 完成常规轻审与五维深审。
+- **无需额外密钥，默认纯本地运行**：`review_helper.py` 在本地离线执行，除当前编程 Agent 会话本身外不向外部发送代码；仅当你主动启用可选 `ocr` Native 模式（发送到你自配的模型提供商）或 GitHub PR 模式（通过本地 `gh` CLI）时才会发生外部请求。
+- **平台与宿主兼容**：脚本与 7 项单测已在 Windows（Python 3.10+）实机通过，macOS/Linux 代码层面无平台假设、待实机验证；宿主不支持启动只读子 Agent 时，自动降级为当前会话独立只读复核并在报告中标注未隔离上下文。
+- **职责边界与配套技能**：只审已写代码与测试，不审未动工方案；脚本会探测仓库已有的 `formal/*.tla` 与 `verify-*` 并在触及高危协议时提示升级，从零设计 Sweep Grid、有界 TLA+ 或隔离实证收据请交由 [otto-formal-verify](https://github.com/Isaac-ingrid/otto-formal-verify)。
 
 <details>
 <summary><strong>可选：在项目 AGENTS.md 与 .opencodereview/rule.json 中声明风险边界</strong></summary>

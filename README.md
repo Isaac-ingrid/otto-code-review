@@ -17,7 +17,7 @@
   <a href="#workflow">Workflow</a> |
   <a href="#quick-start">Quick Start</a> |
   <a href="#examples">Examples</a> |
-  <a href="#boundaries">Boundaries</a> |
+  <a href="#boundaries-privacy--data">Boundaries &amp; Data</a> |
   <a href="#repository-layout">Layout</a>
 </p>
 
@@ -76,31 +76,31 @@ Running `scripts/review_helper.py` on a repository produces a compact, machine- 
 
 ## Quick Start
 
-**Requirements:** Git and Python 3.10+ (standard library only; no `pip install`). Optional `ocr` CLI (`npm i -g @alibaba-group/open-code-review@latest`) is only needed for GitHub PR mode or `.opencodereview/rule.json` dispatch.
+**Requirements:** Git and Python 3.10+ (standard library only; no `pip install`). **No extra configuration or API keys are required.** Optional `ocr` CLI (`npm i -g @alibaba-group/open-code-review@latest`) is only needed for GitHub PR mode or `.opencodereview/rule.json` dispatch.
 
 ### 1. Install the skill
 
-Clone into your workspace `.agents/skills/` directory, or mount a parent skills folder via Antigravity `skills.json`:
+**Option A — Ask your agent (easiest):**
+
+```text
+Please install this skill: https://github.com/Isaac-ingrid/otto-code-review
+```
+
+**Option B — Install via CLI** (optional installer; requires Node.js only for `npx`, not for running this skill):
+
+```bash
+npx skills add Isaac-ingrid/otto-code-review
+```
+
+**Option C — Manual clone** into your repository's `.agents/skills/` directory:
 
 ```bash
 git clone https://github.com/Isaac-ingrid/otto-code-review.git .agents/skills/otto-code-review
 ```
 
-Or mount globally in `~/.gemini/config/skills.json`:
-
-```json
-{
-  "entries": [
-    {
-      "path": "/path/to/your/skills-parent-dir"
-    }
-  ]
-}
-```
-
 ### 2. Verify the helper script locally
 
-Run one read-only command against any Git repository:
+Run one read-only command against any Git repository (use `python3` on macOS/Linux, or `py -3` / `python` on Windows):
 
 ```bash
 python .agents/skills/otto-code-review/scripts/review_helper.py --workspace .
@@ -114,7 +114,7 @@ To run the bundled regression suite:
 python -m unittest discover -s .agents/skills/otto-code-review/tests -v
 ```
 
-**Done when:** all 6 tests pass (`OK`).
+**Done when:** all 7 tests pass (`OK`).
 
 ## Examples
 
@@ -140,12 +140,12 @@ Run otto-code-review in rule-pruning mode on AGENTS.md and REVIEW.md.
 List any rules that are already enforced by linters/tests or never recurred.
 ```
 
-## Boundaries
+## Boundaries, Privacy & Data
 
 - **Read-only by default:** Never modifies source files, tests, or docs unless you explicitly ask to fix confirmed findings.
-- **Code only, not unstarted specs:** Evaluates written diffs and tests, not pre-implementation design proposals.
-- **Does not author formal models from scratch:** Detects `formal/*.tla` and `verify-*` assets and escalates when high-risk protocols lack proof; use [otto-formal-verify](https://github.com/Isaac-ingrid/otto-formal-verify) to design Sweep Grids, Bounded TLA+ models, or isolated verification harnesses.
-- **Optional `ocr` dependency:** Delegation and native `ocr` flows require `@alibaba-group/open-code-review` installed locally; without it, the skill operates cleanly using `review_helper.py` and your host agent.
+- **No extra credentials & local-first data boundary:** Default runs execute `review_helper.py` locally with zero network calls and send no code outside your active coding-agent session. External network requests happen only if you explicitly invoke optional `ocr` Native mode (sends diffs to your own configured LLM provider) or GitHub PR mode (`gh` CLI).
+- **Platform & host compatibility:** `review_helper.py` and its 7 regression tests are verified on Windows (Python 3.10+); macOS and Linux have no platform-specific assumptions in code and are pending live hardware verification. Hosts that do not support spawning read-only subagents degrade to an explicit read-only review pass in the current session and label context as unisolated.
+- **Scope & companion skill:** Evaluates written diffs and tests, not unstarted specs; detects `formal/*.tla` and `verify-*` assets and escalates when high-risk protocols lack proof—use [otto-formal-verify](https://github.com/Isaac-ingrid/otto-formal-verify) to design Sweep Grids, Bounded TLA+ models, or isolated verification harnesses.
 
 <details>
 <summary><strong>Optional project conventions in AGENTS.md &amp; .opencodereview/rule.json</strong></summary>
