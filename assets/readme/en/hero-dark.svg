@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="410" viewBox="0 0 1200 410" role="img" aria-labelledby="t-hero d-hero">
+  <title id="t-hero">otto-code-review — Risk-tiered code review skill for AI coding agents</title>
+  <desc id="d-hero">Shows deterministic Git scope collection, risk grading, five-dimension independent review, and source-verified findings.</desc>
+  <g id="backdrop">
+    <rect x="1" y="1" width="1198" height="408" rx="14" fill="#0F1115" stroke="#2A3140" stroke-width="1.5"/>
+    <rect x="28" y="32" width="4" height="346" rx="2" fill="#E56B55"/>
+  </g>
+  <g id="identity-copy">
+    <text x="52" y="64" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600" fill="#E56B55">AGENT SKILL / READ-ONLY BY DEFAULT</text>
+    <text x="52" y="128" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="50" font-weight="700" fill="#F1F3F5">otto-code-review</text>
+    <text x="52" y="172" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="21" font-weight="500" fill="#F1F3F5">Risk-tiered code review for AI coding agents.</text>
+    <text x="52" y="204" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="19" fill="#9AA4B2">Scope checks, five-axis review, verified claims.</text>
+    <line x1="52" y1="234" x2="510" y2="234" stroke="#2A3140" stroke-width="1.2"/>
+    <text x="52" y="272" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#9AA4B2">01  review_helper.py (Python 3.10+ stdlib)</text>
+    <text x="52" y="310" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#9AA4B2">02  Light check vs isolated 5-axis deep review</text>
+    <text x="52" y="348" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#9AA4B2">03  Reproduced / Uncertain + Behavior impact</text>
+  </g>
+  <g id="focal-inspection-sheet">
+    <rect x="536" y="26" width="634" height="358" rx="12" fill="#161A22" stroke="#2A3140" stroke-width="1.5"/>
+    <rect x="536" y="26" width="634" height="46" rx="12" fill="#1D232E"/>
+    <rect x="536" y="58" width="634" height="14" fill="#1D232E"/>
+    <line x1="536" y1="72" x2="1170" y2="72" stroke="#2A3140" stroke-width="1"/>
+    <circle cx="560" cy="49" r="5" fill="#E56B55"/>
+    <circle cx="578" cy="49" r="5" fill="#E0A44D"/>
+    <circle cx="596" cy="49" r="5" fill="#3FB984"/>
+    <text x="616" y="56" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#9AA4B2">review_helper.py --workspace . --base main</text>
+
+    <rect x="556" y="88" width="594" height="34" rx="6" fill="#2F1D1B"/>
+    <text x="570" y="112" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600" fill="#F79988">[HIGH-RISK]   2 files -&gt; deep review</text>
+
+    <rect x="556" y="130" width="594" height="34" rx="6" fill="#2C2316"/>
+    <text x="570" y="154" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#E0A44D">[FILE-BLOAT]  src/worker.ts (640L, +88)</text>
+
+    <rect x="556" y="172" width="594" height="34" rx="6" fill="#12161E"/>
+    <text x="570" y="196" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#9AA4B2">[CRLF-FLIP]   docs/api.md (git diff -w)</text>
+
+    <rect x="556" y="214" width="594" height="34" rx="6" fill="#162A23"/>
+    <text x="570" y="238" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#7EE0B5">[VERIFY]      formal/*.tla detected</text>
+
+    <line x1="556" y1="262" x2="1150" y2="262" stroke="#2A3140" stroke-width="1.2"/>
+    <text x="556" y="290" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="700" fill="#E56B55">VERDICT: NEEDS_CHANGES</text>
+    <text x="556" y="318" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#F1F3F5">MUST FIX  src/store.ts:142 (Reproduced)</text>
+    <text x="556" y="346" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#9AA4B2">IMPACT    --base now tracks working tree</text>
+    <text x="556" y="372" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#3FB984">COVERAGE  12 / 12 reviewed, 0 skipped</text>
+  </g>
+</svg>

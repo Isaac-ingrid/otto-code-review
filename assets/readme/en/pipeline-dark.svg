@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="t-pipe d-pipe">
+  <title id="t-pipe">otto-code-review workflow — from diff collection to verified verdict</title>
+  <desc id="d-pipe">Four-stage workflow: scope collection, risk tiering, independent read-only review with optional ocr CLI, and verification escalation.</desc>
+  <g id="backdrop">
+    <rect x="1" y="1" width="1198" height="438" rx="14" fill="#0F1115" stroke="#2A3140" stroke-width="1.5"/>
+    <text x="32" y="42" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600" fill="#9AA4B2">WORKFLOW / RISK-TIERED ROUTING &amp; SOURCE VERIFICATION</text>
+    <line x1="32" y1="58" x2="1168" y2="58" stroke="#2A3140" stroke-width="1"/>
+  </g>
+
+  <g id="stage-1">
+    <rect x="32" y="80" width="246" height="284" rx="10" fill="#161A22" stroke="#2A3140" stroke-width="1.5"/>
+    <text x="50" y="118" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="21" font-weight="700" fill="#F1F3F5">1. Collect Scope</text>
+    <line x1="50" y1="134" x2="260" y2="134" stroke="#2A3140" stroke-width="1"/>
+    <text x="50" y="176" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600" fill="#E56B55">review_helper.py</text>
+    <text x="50" y="224" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#F1F3F5">Diff hunks &amp; --allow</text>
+    <text x="50" y="264" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#9AA4B2">Bloat, CRLF, assets</text>
+  </g>
+
+  <g id="arrow-1-2">
+    <line x1="278" y1="222" x2="296" y2="222" stroke="#384152" stroke-width="2"/>
+    <polygon points="296,216 306,222 296,228" fill="#E56B55"/>
+  </g>
+
+  <g id="stage-2">
+    <rect x="308" y="80" width="322" height="284" rx="10" fill="#1D232E" stroke="#2A3140" stroke-width="1.5"/>
+    <text x="326" y="114" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="20" font-weight="700" fill="#F1F3F5">2. Grade Risk</text>
+
+    <rect x="324" y="128" width="290" height="68" rx="8" fill="#161A22" stroke="#2A3140" stroke-width="1"/>
+    <text x="340" y="156" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" font-weight="600" fill="#F1F3F5">Light Check</text>
+    <text x="340" y="184" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#9AA4B2">Copy, UI, low-risk edits</text>
+
+    <rect x="324" y="206" width="290" height="68" rx="8" fill="#161A22" stroke="#E56B55" stroke-width="1.8"/>
+    <text x="340" y="234" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" font-weight="700" fill="#E56B55">Isolated 5-Axis Deep Review</text>
+    <text x="340" y="262" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#9AA4B2">Clean read-only subagent</text>
+
+    <rect x="324" y="284" width="290" height="68" rx="8" fill="#161A22" stroke="#2A3140" stroke-width="1"/>
+    <text x="340" y="312" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" font-weight="600" fill="#F1F3F5">Optional ocr CLI Bridge</text>
+    <text x="340" y="340" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#9AA4B2">PRs, rule.json, coverage</text>
+  </g>
+
+  <g id="arrow-2-3">
+    <line x1="630" y1="222" x2="648" y2="222" stroke="#384152" stroke-width="2"/>
+    <polygon points="648,216 658,222 648,228" fill="#E56B55"/>
+  </g>
+
+  <g id="stage-3">
+    <rect x="660" y="80" width="238" height="284" rx="10" fill="#161A22" stroke="#2A3140" stroke-width="1.5"/>
+    <text x="676" y="118" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="21" font-weight="700" fill="#F1F3F5">3. Verify Claims</text>
+    <line x1="676" y1="134" x2="882" y2="134" stroke="#2A3140" stroke-width="1"/>
+    <text x="676" y="176" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" font-weight="600" fill="#F1F3F5">Host re-reads source</text>
+    <text x="676" y="224" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" font-weight="600" fill="#E56B55">Reproduced / Uncertain</text>
+    <text x="676" y="264" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#9AA4B2">Caller &amp; CLI impact</text>
+  </g>
+
+  <g id="arrow-3-4">
+    <line x1="898" y1="222" x2="916" y2="222" stroke="#384152" stroke-width="2"/>
+    <polygon points="916,216 926,222 916,228" fill="#3FB984"/>
+  </g>
+
+  <g id="stage-4">
+    <rect x="928" y="80" width="240" height="284" rx="10" fill="#161A22" stroke="#3FB984" stroke-width="1.6"/>
+    <text x="946" y="118" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="21" font-weight="700" fill="#3FB984">4. Escalate</text>
+    <line x1="946" y1="134" x2="1150" y2="134" stroke="#2A3140" stroke-width="1"/>
+    <text x="946" y="176" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#F1F3F5">Run local quick tests</text>
+    <text x="946" y="224" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#F1F3F5">Link verify-* / TLA+</text>
+    <text x="946" y="264" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#9AA4B2">Note unverified scope</text>
+  </g>
+
+  <g id="footer">
+    <text x="32" y="406" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#9AA4B2">Read-only by default  |  Fixes require explicit approval  |  Single-source rule pruning</text>
+  </g>
+</svg>
