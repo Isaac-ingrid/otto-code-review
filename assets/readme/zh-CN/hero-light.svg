@@ -1,46 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="410" viewBox="0 0 1200 410" role="img" aria-labelledby="t-hero d-hero">
-  <title id="t-hero">otto-code-review — 面向 AI 编程 Agent 的风险分级代码审查 Skill</title>
-  <desc id="d-hero">展示零依赖 Git 范围与告警采集、轻审与独立深审分档、以及主 Agent 回读核验后的结构化结论。</desc>
-  <g id="backdrop">
-    <rect x="1" y="1" width="1198" height="408" rx="14" fill="#F8F7F4" stroke="#E2DFD7" stroke-width="1.5"/>
-    <rect x="28" y="32" width="4" height="346" rx="2" fill="#C24934"/>
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1200" height="404" viewBox="0 0 1200 404"
+     role="img" aria-labelledby="ocr-hero-light-title ocr-hero-light-desc">
+  <title id="ocr-hero-light-title">otto-code-review — 面向 AI 编程 Agent 的风险分级代码审查 Skill</title>
+  <desc id="ocr-hero-light-desc">瑞士编辑风亮色首屏：温润纸面配纯白主审查单，展示零依赖前置告警、真实源码红线缺陷与覆盖率核验。</desc>
+
+  <!-- Warm Swiss archival paper canvas -->
+  <rect x="1" y="1" width="1198" height="402" rx="22" fill="#F8F7F4" stroke="#E2DFD7" stroke-width="1.5"/>
+
+  <!-- Subtle architectural top & bottom hairlines on left column -->
+  <line x1="54" y1="74" x2="546" y2="74" stroke="#E6E3DC" stroke-width="1"/>
+  <line x1="54" y1="312" x2="546" y2="312" stroke="#E6E3DC" stroke-width="1"/>
+
+  <!-- Left: Editorial Typography -->
+  <g id="hero-copy" transform="translate(54 44)">
+    <text x="0" y="12" fill="#57554E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700" letter-spacing="1.1">风险分级审查  |  零依赖体检  |  默认只读</text>
+
+    <text x="0" y="96" fill="#141413" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="48" font-weight="750" letter-spacing="-1.4">otto-code-review</text>
+
+    <text x="0" y="150" fill="#242321" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="24" font-weight="500">先做范围与膨胀前置体检，</text>
+    <text x="0" y="184" fill="#242321" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="24" font-weight="500">再跑独立五维深审与源码回读。</text>
+
+    <text x="0" y="232" fill="#6F6D67" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="19">小改动走轻量核对，高风险改动进独立只读上下文；</text>
+    <text x="0" y="258" fill="#6F6D67" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="19">每条结论经主 Agent 回读确认，拒绝臆测漏审。</text>
+
+    <!-- Single solid carbon stamp + quiet inline tier strip -->
+    <g transform="translate(0 286)">
+      <rect x="0" y="0" width="114" height="32" rx="16" fill="#141413"/>
+      <text x="57" y="21" text-anchor="middle" fill="#F8F7F4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="600">4 种档位</text>
+      <text x="132" y="22" fill="#595752" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17">轻审  |  深审  |  ocr  |  瘦身</text>
+    </g>
   </g>
-  <g id="identity-copy">
-    <text x="52" y="64" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600" fill="#C24934">AGENT SKILL / 默认只读审查</text>
-    <text x="52" y="128" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="50" font-weight="700" fill="#141413">otto-code-review</text>
-    <text x="52" y="172" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="21" font-weight="500" fill="#141413">按风险分级的代码审查 Skill。</text>
-    <text x="52" y="204" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="19" fill="#57534E">先做范围与膨胀体检，再跑独立五维复核。</text>
-    <line x1="52" y1="234" x2="510" y2="234" stroke="#E2DFD7" stroke-width="1.2"/>
-    <text x="52" y="272" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#57534E">01  零依赖采集脚本（Python 3.10+ 标准库）</text>
-    <text x="52" y="310" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#57534E">02  轻审与独立干净上下文五维深审自动分档</text>
-    <text x="52" y="348" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#57534E">03  主 Agent 逐条回读：已确认 / 待确认分组</text>
-  </g>
-  <g id="focal-inspection-sheet">
-    <rect x="536" y="26" width="634" height="358" rx="12" fill="#FFFFFF" stroke="#E2DFD7" stroke-width="1.5"/>
-    <rect x="536" y="26" width="634" height="46" rx="12" fill="#F3F1EC"/>
-    <rect x="536" y="58" width="634" height="14" fill="#F3F1EC"/>
-    <line x1="536" y1="72" x2="1170" y2="72" stroke="#E2DFD7" stroke-width="1"/>
-    <circle cx="560" cy="49" r="5" fill="#C24934"/>
-    <circle cx="578" cy="49" r="5" fill="#9A5B13"/>
-    <circle cx="596" cy="49" r="5" fill="#1E6F50"/>
-    <text x="616" y="56" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#57534E">review_helper.py --workspace . --base main</text>
 
-    <rect x="556" y="88" width="594" height="34" rx="6" fill="#FBECE9"/>
-    <text x="570" y="112" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600" fill="#9C3422">[高风险]  2 个核心文件 -&gt; 独立只读深审</text>
+  <!-- Right: Single Elevated Pure-White Inspection Sheet -->
+  <g id="hero-proof" transform="translate(588 30)">
+    <rect x="0" y="0" width="560" height="344" rx="16" fill="#FFFFFF" stroke="#141413" stroke-width="1.4"/>
 
-    <rect x="556" y="130" width="594" height="34" rx="6" fill="#FDF3E3"/>
-    <text x="570" y="154" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#9A5B13">[文件膨胀] src/worker.ts（640 行，+88）</text>
+    <!-- Subtle diff-gutter calibration ticks along left sheet edge -->
+    <line x1="-10" y1="86" x2="0" y2="86" stroke="#8C8982" stroke-width="1.4"/>
+    <line x1="-10" y1="142" x2="0" y2="142" stroke="#C24934" stroke-width="1.8"/>
+    <line x1="-10" y1="194" x2="0" y2="194" stroke="#141413" stroke-width="1.8"/>
 
-    <rect x="556" y="172" width="594" height="34" rx="6" fill="#F4F2EC"/>
-    <text x="570" y="196" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#57534E">[换行翻写] docs/api.md（核对 diff -w）</text>
+    <!-- Sheet header -->
+    <text x="26" y="34" fill="#57554E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700" letter-spacing="0.8">审查实证单  |  MAIN..HEAD</text>
+    <rect x="424" y="14" width="112" height="28" rx="14" fill="#141413"/>
+    <text x="480" y="33" text-anchor="middle" fill="#F8F7F4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700">默认只读</text>
+    <line x1="0" y1="54" x2="560" y2="54" stroke="#ECEAE3" stroke-width="1"/>
 
-    <rect x="556" y="214" width="594" height="34" rx="6" fill="#E7F4EE"/>
-    <text x="570" y="238" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#16573E">[验证资产] 探测到 formal/*.tla 与 verify-*</text>
+    <!-- Section 01: Real Redline Finding -->
+    <text x="26" y="82" fill="#6B6963" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="600">01  前置告警与源码红线</text>
 
-    <line x1="556" y1="262" x2="1150" y2="262" stroke="#E2DFD7" stroke-width="1.2"/>
-    <text x="556" y="290" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="700" fill="#C24934">审查结论：NEEDS_CHANGES</text>
-    <text x="556" y="318" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#141413">Must Fix  src/store.ts:142（已回读确认）</text>
-    <text x="556" y="346" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#57534E">行为影响  --base 同时覆盖工作区改动</text>
-    <text x="556" y="372" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#1E6F50">覆盖率    12 / 12 已审，0 跳过</text>
+    <rect x="26" y="96" width="508" height="44" rx="6" fill="#FDF2F0"/>
+    <rect x="26" y="96" width="4" height="44" rx="2" fill="#C24934"/>
+    <text x="44" y="124" fill="#8C3323" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="700">-</text>
+    <text x="64" y="124" fill="#8C3323" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">src/store.ts:142  空 catch 吞掉写盘失败</text>
+
+    <rect x="26" y="148" width="508" height="44" rx="6" fill="#F3F2EE"/>
+    <rect x="26" y="148" width="4" height="44" rx="2" fill="#141413"/>
+    <text x="44" y="176" fill="#141413" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="700">+</text>
+    <text x="64" y="176" fill="#141413" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">主 Agent 已回读：确认落盘前提前发 Ack</text>
+
+    <!-- Single quiet divider -->
+    <line x1="26" y1="210" x2="534" y2="210" stroke="#ECEAE3" stroke-width="1"/>
+
+    <!-- Section 02: Coverage & Gate Readouts -->
+    <text x="26" y="236" fill="#6B6963" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="600">02  覆盖率与实测边界</text>
+
+    <text x="26" y="268" fill="#33322F" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">文件覆盖率</text>
+    <text x="534" y="268" text-anchor="end" fill="#141413" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700">12 / 12 已审（0 跳过）</text>
+
+    <text x="26" y="298" fill="#33322F" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">脚本告警</text>
+    <text x="534" y="298" text-anchor="end" fill="#141413" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700">高风险 1 · 膨胀 1</text>
+
+    <text x="26" y="328" fill="#33322F" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">局部快测</text>
+    <text x="534" y="328" text-anchor="end" fill="#141413" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700">7 项通过（未改代码）</text>
   </g>
 </svg>

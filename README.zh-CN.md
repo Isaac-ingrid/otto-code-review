@@ -6,11 +6,11 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/readme/zh-CN/hero-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="./assets/readme/zh-CN/hero-light.svg">
-    <img src="./assets/readme/zh-CN/hero-light.svg" width="100%" alt="otto-code-review 首屏总览：展示 review_helper.py 范围与膨胀告警、风险分档以及主 Agent 回读核验后的结论面板">
+    <img src="./assets/readme/zh-CN/hero-light.svg" width="100%" alt="otto-code-review 首屏总览：展示瑞士编辑风主审查单、零依赖前置告警、已回读确认的源码红线缺陷与覆盖率核验">
   </picture>
 </p>
 
-**`otto-code-review` 是一个面向 AI 编程 Agent 的风险分级代码审查 Skill。** 它先用零依赖 Python 脚本采齐真实 Git 改动、方案越界、文件膨胀、换行符整文件翻写和项目验证资产，再按风险分流到轻量核对或独立只读五维深审，并要求主 Agent 逐条回读源码后才输出结论。
+**`otto-code-review` 是一个面向 AI 编程 Agent 的风险分级代码审查 Skill。** 它先用零依赖 Python 脚本采齐改动范围、越界、膨胀、换行翻写与项目验证资产，再分流到轻量核对或独立五维深审，并要求主 Agent 逐条回读源码后才报问题。
 
 <p align="center">
   <a href="#解决什么问题">解决什么问题</a> |
@@ -23,19 +23,42 @@
 
 ## 解决什么问题
 
-直接让 AI 审查代码常出现两种极端：改两行文案也拖着跑全套重审；真正跨模块改状态机或存储时，却只挑几条命名琐事，漏掉静默吞错、全 mock 假测试、越界改文件和漏审文件。
+直接让 AI 审查代码常卡在两个极端：改两行文案也拖着跑整套重审；跨模块动到状态机或存储时，却只挑几条命名琐事，漏掉静默吞错、全 mock 假测试、越界改文件与大 Diff 漏审。
 
-`otto-code-review` 把机械采集与语义判断拆开处理：
+<table width="100%">
+  <tr>
+    <td width="50%" valign="top">
+      <strong>1. 零依赖前置体检脚本</strong><br>
+      <code>scripts/review_helper.py</code>（Python 3.10+ 标准库）自动采集行号区间、删除重命名、<code>--allow</code> 越界、大文件膨胀、CRLF 翻写与项目验证资产。
+    </td>
+    <td width="50%" valign="top">
+      <strong>2. 按风险分档隔离审阅</strong><br>
+      样式与低风险小改走轻量核对；并发、存储、鉴权、对外契约及告警改动进入全新只读子 Agent 或独立模型，避免顺着写码惯性自圆其说。
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>3. 主 Agent 回读，拒绝臆测</strong><br>
+      独立子 Agent 或 <code>ocr</code> CLI 抛出的每条线索都须回读源码核实，按 <strong>Reproduced（已确认）</strong> 与 <strong>Uncertain（待确认）</strong> 分组。
+    </td>
+    <td width="50%" valign="top">
+      <strong>4. 覆盖率、行为影响与证据边界</strong><br>
+      强制核算 <code>total / reviewed / skipped</code>，单独列出 <strong>Behavior &amp; Impact</strong>，并写清实跑快测结果与未验证层级。
+    </td>
+  </tr>
+</table>
 
-- **按风险自动分档**：样式、文案和低风险小改走轻量核对；并发取消、存储迁移、鉴权、对外契约以及命中高风险告警的改动，进入全新只读子 Agent（或独立模型）做五维深审，避免顺着写代码时的惯性自圆其说。
-- **零依赖前置体检脚本**：`scripts/review_helper.py` 仅用 Python 3.10+ 标准库，自动输出精确改动行号、删除/重命名路径、`--allow` 方案越界、大文件净增膨胀、Windows CRLF 整文件翻写，以及项目内已有的 `verify-*` 技能、`formal/*.tla` 与 `.opencodereview/rule.json`。
-- **逐条回读，拒绝猜测**：独立子 Agent 或 `ocr` CLI 抛出的每条问题，必须经主 Agent 回读源码核实，再分为 **Reproduced（已确认）** 与 **Uncertain（待确认）** 两组输出。
-- **强制覆盖率与行为影响**：大改动逐项核对 `total / reviewed / skipped` 及跳过原因，并单独在 **Behavior & Impact** 中交代对既有调用方、CLI/API 或用户流程的前后变化。
-- **诚实写明证据边界**：报告固定列出本次实际运行的局部快测命令与结果，并明确标注尚未验证的层级，不拿无关绿灯单测代替真实闭环。
+### 审查质量前后对照
+
+| 常见 AI 泛泛审查 | 使用 `otto-code-review` 后 |
+| --- | --- |
+| *“整体挺清楚的，建议把变量 `tmp` 改名提升可读性。”* | **`Must Fix` `src/store.ts:142`（已确认）** — 空 `catch` 在 `ack()` 前吞掉写盘错误；已回读源码并经局部契约测试复现。 |
+| 14 个改动文件里静默只审了 8 个，其余一字未提。 | 输出 **`14 / 14 已审 · 0 跳过`**，同时标出 `src/worker.ts`（`640 行，净增 +88`）膨胀与 `docs/api.md` 整文件换行翻写。 |
+| 改 2 行错别字也开重审；动到协议核心却漏跑 `formal/`。 | 错别字自动分流**轻量审查**；动到协议文件自动探测 `formal/*.tla` 与 `verify-*` 并要求双层复验。 |
 
 ### 前置脚本输出示例
 
-在任意 Git 仓库执行 `scripts/review_helper.py`，进入审查前即可拿到结构化范围与告警：
+进入模型评审前，`scripts/review_helper.py` 先产出一份确定性范围与风险摘要：
 
 ```text
 # 待审改动清单（范围：main..working-tree）
@@ -53,26 +76,30 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/readme/zh-CN/pipeline-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="./assets/readme/zh-CN/pipeline-light.svg">
-    <img src="./assets/readme/zh-CN/pipeline-light.svg" width="100%" alt="otto-code-review 四阶段流水线：范围采集、风险分档路由、主 Agent 源码回读核验、实证与形式化升级报告">
+    <img src="./assets/readme/zh-CN/pipeline-light.svg" width="100%" alt="otto-code-review 三阶段审查闭环：第一阶段用 review_helper.py 做零依赖前置体检，第二阶段按风险走轻审或独立五维深审，第三阶段以白色主卡片突出主 Agent 源码回读核验与验证升级">
   </picture>
 </p>
 
-### 审查档位
-
 | 档位 | 触发条件 | 执行路径 |
 | --- | --- | --- |
-| **轻量审查** | 纯样式、排版、文案或低风险小改，且无高风险/膨胀/协议告警 | `review_helper.py` -> 核对基建复用、多语言配对、行为影响与局部快测 |
-| **独立深审** | 核心逻辑、并发/异步、存储、安全、对外契约，或命中脚本告警 | `review_helper.py` -> 全新只读子 Agent 五维深审 -> 主 Agent 回读核实 -> 衔接实证/形式化检查 |
-| **PR / 规则分发增强** | 审 GitHub PR、超大跨度分支，或仓库配置了 `.opencodereview/rule.json` | 按 [references/ocr-integration.md](./references/ocr-integration.md) 联动本机 `ocr` CLI 并入统一复核流程 |
-| **审查规则瘦身** | 定期清理 `AGENTS.md`、`REVIEW.md` 或 `.opencodereview/rule.json` | 按「严进常删」标准提议删掉误报、窄规则或已被脚本接管的条目 |
+| **轻量审查** | 纯样式、排版、文案或低风险小改，且无脚本告警 | `review_helper.py` -> 核对基建复用、多语言配对、行为影响与局部快测 |
+| **独立深审** | 核心逻辑、并发/异步、存储、鉴权、对外契约，或命中高风险/膨胀/资产告警 | `review_helper.py` -> 全新只读子 Agent 五维深审 -> 主 Agent 回读核实 -> 衔接实证/形式化检查 |
+| **PR / 规则分发增强** | 审 GitHub PR、大跨度分支，或仓库配置了 `.opencodereview/rule.json` | 按 [references/ocr-integration.md](./references/ocr-integration.md) 联动本机 `ocr` CLI 并入统一复核门禁 |
+| **审查规则瘦身** | 定期清理 `AGENTS.md`、`REVIEW.md` 或 `.opencodereview/rule.json` | 按「严进常删」提议移除误报、窄规则或已被 linter/单测接管的条目 |
 
-### 五维审查重点
+> [!IMPORTANT]
+> **默认严格只读。** 除非你明确授权修复（例如“review and fix”），否则绝不修改源码、测试或文档；任何标为 `Must Fix` 的阻塞问题都必须经主 Agent 亲自回读源码确认。
 
-1. **业务闭环、正式产物与测试真假**：检查脱离开发目录后的打包自包含与跨平台兼容（Windows/POSIX 路径、换行、文件锁），拦截全 mock 自证、脆性文案断言、固定长 `sleep` 以及读写用户真实环境的坏测试。
+<details>
+<summary><strong>五维深度审查细则（展开查看）</strong></summary>
+
+1. **业务闭环、正式产物与测试真假**：核对脱离开发目录后的打包自包含与跨平台兼容（Windows/POSIX 路径、换行、文件锁），拦截全 mock 自证、脆性文案断言、固定长 `sleep` 以及读写用户真实环境的坏测试。
 2. **基建复用与防文件膨胀**：排查重复造轮子，结合 `[文件膨胀告警]` 拦截把独立新职责继续塞进超限巨文件的改动。
 3. **冗余与高维护算法**：清理死分支、多余类型套娃防御，以及把简单问题绕成晦涩状态机的自研算法。
 4. **运行期缺陷与遗漏**：核查空值/越界崩溃、异步取消残留、空 `catch` 静默吞错、请求路径阻塞 I/O、多语言文案漏改一边和删除后残留引用。
 5. **安全与兼容**：检查注入/路径穿越/鉴权绕过/敏感信息泄露、存储迁移与回退、未声明的对外接口破坏性变更以及依赖锁文件一致性。
+
+</details>
 
 ## 快速开始
 
@@ -92,21 +119,21 @@
 npx skills add Isaac-ingrid/otto-code-review
 ```
 
-**方式三：手动克隆**到项目的 `.agents/skills/` 目录：
+**方式三：手动克隆**到项目 `.agents/skills/` 目录：
 
 ```bash
 git clone https://github.com/Isaac-ingrid/otto-code-review.git .agents/skills/otto-code-review
 ```
 
-### 2. 本地验证采集脚本
+### 2. 本地验证（安全只读）
 
-在任意 Git 仓库运行一条只读命令（macOS/Linux 用 `python3`，Windows 用 `py -3` 或 `python`）：
+在任意 Git 仓库运行采集脚本（macOS/Linux 用 `python3`，Windows 用 `py -3` 或 `python`）：
 
 ```bash
 python .agents/skills/otto-code-review/scripts/review_helper.py --workspace .
 ```
 
-**完成判定**：退出码为 `0`，输出识别到的改动范围（`working-tree`、`auto:main...HEAD` 或 `auto:HEAD~1..HEAD`）、各文件改动行号区间，以及探测到的仓库规范与验证资产。
+**完成判定**：退出码为 `0`，输出识别到的改动范围（`working-tree`、`auto:main...HEAD` 或 `auto:HEAD~1..HEAD`）、改动行号区间及探测到的规范与验证资产。
 
 运行内置回归测试：
 
@@ -116,41 +143,19 @@ python -m unittest discover -s .agents/skills/otto-code-review/tests -v
 
 **完成判定**：7 项单元测试全部通过（`OK`）。
 
+> [!TIP]
+> 在目标仓库 `AGENTS.md` 中加入 `## 开发约定（otto-dev）` 小节（展开下方折叠块查看格式），`review_helper.py` 即可自动识别项目专属的高风险目录、禁改目录与形式化触发路径。
+
 ## 使用示例
 
-### 对照已确认方案审查当前改动
-
-```text
-请用 otto-code-review 对比 main 审查当前工作区改动。
-本次方案允许修改的范围是 src/export/** 和 tests/export/*。
-默认只读不改代码，按 Reproduced / Uncertain 输出结论。
-```
-
-### 大跨度分支或 PR 联动 `ocr` 规则分发
-
-```text
-请用 otto-code-review 的 PR/规则分发模式审查当前分支相对 main 的改动。
-核对文件覆盖率、对既有 CLI 调用方的行为影响，并确认是否需要同步跑 formal/ 检查。
-```
-
-### 定期给审查规范文档瘦身
-
-```text
-请运行 otto-code-review 的审查规则瘦身模式检查 AGENTS.md 和 REVIEW.md，
-列出已被 linter/测试接管或长期未复发的条目供我确认删除。
-```
-
-## 能力边界、数据与隐私
-
-- **默认只读**：除非用户明确要求“review and fix”，绝不修改业务源码、测试断言或规范文档。
-- **无需额外密钥，默认纯本地运行**：`review_helper.py` 在本地离线执行，除当前编程 Agent 会话本身外不向外部发送代码；仅当你主动启用可选 `ocr` Native 模式（发送到你自配的模型提供商）或 GitHub PR 模式（通过本地 `gh` CLI）时才会发生外部请求。
-- **平台与宿主兼容**：脚本与 7 项单测已在 Windows（Python 3.10+）实机通过，macOS/Linux 代码层面无平台假设、待实机验证；宿主不支持启动只读子 Agent 时，自动降级为当前会话独立只读复核并在报告中标注未隔离上下文。
-- **职责边界与配套技能**：只审已写代码与测试，不审未动工方案；脚本会探测仓库已有的 `formal/*.tla` 与 `verify-*` 并在触及高危协议时提示升级，从零设计 Sweep Grid、有界 TLA+ 或隔离实证收据请交由 [otto-formal-verify](https://github.com/Isaac-ingrid/otto-formal-verify)。
+- **对照方案审查工作区**：`请用 otto-code-review 对比 main 审查当前改动。允许范围：src/export/** 与 tests/export/*。保持只读，按 Reproduced / Uncertain 输出结论。`
+- **大分支或 PR 联动 `ocr`**：`请用 otto-code-review 的 PR/规则分发模式审查当前分支相对 main 的改动，核对文件覆盖率、调用方行为影响以及是否需要同步跑 formal/。`
+- **定期清理审查规范**：`运行 otto-code-review 的规则瘦身模式检查 AGENTS.md 和 REVIEW.md，列出已被 linter/单测覆盖或长期未复发的条目。`
 
 <details>
-<summary><strong>可选：在项目 AGENTS.md 与 .opencodereview/rule.json 中声明风险边界</strong></summary>
+<summary><strong>可选：在 AGENTS.md 与 .opencodereview/rule.json 中声明风险边界</strong></summary>
 
-在目标仓库根目录的 `AGENTS.md` 或 `CLAUDE.md` 中添加标题包含 `otto-dev`（同时兼容 `oil-dev` 与 `dev-profile`）的小节，`review_helper.py` 会自动读取并标记告警：
+在仓库根目录 `AGENTS.md` 或 `CLAUDE.md` 中加入标题包含 `otto-dev`（兼容 `oil-dev` / `dev-profile`）的小节：
 
 ```markdown
 ## 开发约定（otto-dev）
@@ -162,21 +167,35 @@ python -m unittest discover -s .agents/skills/otto-code-review/tests -v
 - 文件上限：500
 ```
 
-按路径通配符挂载 `ocr` 规则的配置写法见 [references/ocr-integration.md](./references/ocr-integration.md)。
+按路径通配符配置 `ocr` 规则见 [references/ocr-integration.md](./references/ocr-integration.md)。
 
 </details>
 
+## 能力边界、数据与隐私
+
+- **默认只读**：除非用户明确要求“review and fix”，绝不修改业务源码、测试断言或规范文档。
+- **无需额外密钥，默认纯本地运行**：`review_helper.py` 在本地离线执行，除当前编程 Agent 会话本身外不向外部发送代码；仅当你主动启用可选 `ocr` Native 模式（发送到你自配的模型提供商）或 GitHub PR 模式（通过本地 `gh` CLI）时才会发生外部请求。
+- **平台与宿主兼容**：脚本与 7 项单测已在 Windows（Python 3.10+）实机通过，macOS/Linux 代码层面无平台假设、待实机验证；宿主不支持启动只读子 Agent 时，自动降级为当前会话独立只读复核并在报告中标注未隔离上下文。
+- **职责边界与配套技能**：只审已写代码与测试，不审未动工方案；探测到 `formal/*.tla` 与 `verify-*` 缺口时提示升级，从零设计 Sweep Grid、有界 TLA+ 或隔离实证收据请交由 [otto-formal-verify](https://github.com/Isaac-ingrid/otto-formal-verify)。
+
 ## 目录结构
 
-| 路径 | 职责 |
-| --- | --- |
-| [SKILL.md](./SKILL.md) | 主技能指令：风险分档、四步流程与结构化输出契约 |
-| [references/review-playbook.md](./references/review-playbook.md) | 五维判定细则、独立只读深审提示词模板与严进常删规则标准 |
-| [references/ocr-integration.md](./references/ocr-integration.md) | 按需调用 `ocr` CLI 的 Delegation / Native 模式与 `rule.json` 指南 |
-| [scripts/review_helper.py](./scripts/review_helper.py) | 零依赖 Git Diff、方案越界、膨胀、换行翻写与验证资产采集脚本 |
-| [tests/test_review_helper.py](./tests/test_review_helper.py) | `review_helper.py` 自动化回归测试套件 |
+```text
+otto-code-review/
+├── SKILL.md                         # 风险分级主流程、回读核验门禁与结构化输出契约
+├── README.md                        # 英文首页
+├── README.zh-CN.md                  # 简体中文首页
+├── LICENSE                          # MIT 许可证
+├── assets/readme/                   # 亮/暗自适应纯 SVG（en 与 zh-CN）
+├── references/
+│   ├── review-playbook.md           # 五维细则、独立深审提示词模板与严进常删标准
+│   └── ocr-integration.md           # 可选 ocr CLI（Delegation / Native / rule.json）指南
+├── scripts/
+│   └── review_helper.py             # 零依赖 Git Diff、越界、膨胀、换行翻写与验证资产采集脚本
+└── tests/
+    └── test_review_helper.py        # 7 项自动化回归测试
+```
 
-## 配套技能与许可证
+## 许可证
 
-- 配套高风险验证方法论：[otto-formal-verify](https://github.com/Isaac-ingrid/otto-formal-verify)
-- 开源协议：[MIT](./LICENSE)
+本项目采用 [MIT License](./LICENSE) 开源。配套高风险验证方法论：[otto-formal-verify](https://github.com/Isaac-ingrid/otto-formal-verify)。

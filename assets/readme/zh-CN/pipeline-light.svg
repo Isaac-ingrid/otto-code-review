@@ -1,72 +1,66 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="t-pipe d-pipe">
-  <title id="t-pipe">otto-code-review 工作流 — 从范围采集到证据化分级结论</title>
-  <desc id="d-pipe">四阶段审查流水线：零依赖范围采集、风险分档路由、主 Agent 回读复核、验证升级与诚实边界报告。</desc>
-  <g id="backdrop">
-    <rect x="1" y="1" width="1198" height="438" rx="14" fill="#F8F7F4" stroke="#E2DFD7" stroke-width="1.5"/>
-    <text x="32" y="42" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600" fill="#57534E">工作流 / 按风险分档路由与主 Agent 回读核验</text>
-    <line x1="32" y1="58" x2="1168" y2="58" stroke="#E2DFD7" stroke-width="1"/>
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1200" height="394" viewBox="0 0 1200 394"
+     role="img" aria-labelledby="ocr-pipe-light-title ocr-pipe-light-desc">
+  <title id="ocr-pipe-light-title">otto-code-review 三阶段风险分级审查流水线</title>
+  <desc id="ocr-pipe-light-desc">三阶段架构图：第一阶段零依赖前置采集范围与告警，第二阶段按风险分档执行轻审或独立五维深审，第三阶段以白色主卡片突出主 Agent 源码回读核验与验证升级。</desc>
+
+  <!-- Warm Swiss archival canvas -->
+  <rect x="1" y="1" width="1198" height="392" rx="22" fill="#F8F7F4" stroke="#E2DFD7" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="48" y="48" fill="#141413" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700" letter-spacing="1.4">风险分级审查闭环</text>
+  <text x="1152" y="48" text-anchor="end" fill="#72706A" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16">前置采集  |  独立五维  |  回读实证</text>
+  <line x1="48" y1="68" x2="1152" y2="68" stroke="#E6E3DC" stroke-width="1"/>
+
+  <!-- Stage 01: Quiet architectural column (no box clutter) -->
+  <g id="stage-collect" transform="translate(48 92)">
+    <text x="0" y="28" fill="#6B6963" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700">01  采集范围与告警</text>
+    <text x="0" y="66" fill="#141413" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="25" font-weight="700">零依赖前置体检</text>
+
+    <text x="0" y="110" fill="#33322F" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="19">• 精确改动行号、删除与重命名</text>
+    <text x="0" y="144" fill="#33322F" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="19">• 方案越界、禁改与大文件膨胀</text>
+    <text x="0" y="178" fill="#33322F" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="19">• 换行翻写与验证资产自动探测</text>
+
+    <rect x="0" y="198" width="218" height="30" rx="15" fill="#ECEAE3"/>
+    <text x="109" y="218" text-anchor="middle" fill="#464540" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16">review_helper.py</text>
   </g>
 
-  <g id="stage-1">
-    <rect x="32" y="80" width="246" height="284" rx="10" fill="#FFFFFF" stroke="#E2DFD7" stroke-width="1.5"/>
-    <text x="50" y="118" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="21" font-weight="700" fill="#141413">1. 采集范围与告警</text>
-    <line x1="50" y1="134" x2="260" y2="134" stroke="#E2DFD7" stroke-width="1"/>
-    <text x="50" y="176" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600" fill="#C24934">review_helper.py</text>
-    <text x="50" y="224" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#141413">改动行号与越界检查</text>
-    <text x="50" y="264" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#57534E">膨胀 / 换行 / 验证资产</text>
+  <!-- Quiet vertical divider 1 -->
+  <line x1="398" y1="98" x2="398" y2="176" stroke="#E6E3DC" stroke-width="1"/>
+  <line x1="398" y1="218" x2="398" y2="308" stroke="#E6E3DC" stroke-width="1"/>
+  <text x="398" y="204" text-anchor="middle" fill="#6B6963" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20">→</text>
+
+  <!-- Stage 02: Quiet architectural column -->
+  <g id="stage-audit" transform="translate(428 92)">
+    <text x="0" y="28" fill="#6B6963" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700">02  按风险分档审阅</text>
+    <text x="0" y="66" fill="#141413" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="25" font-weight="700">轻审 / 独立深审</text>
+
+    <text x="0" y="110" fill="#33322F" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="19">• 样式文案走秒级轻量核对</text>
+    <text x="0" y="144" fill="#33322F" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="19">• 高风险走全新只读子 Agent</text>
+    <text x="0" y="178" fill="#33322F" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="19">• 审 PR 按需联动 ocr CLI</text>
+
+    <rect x="0" y="198" width="234" height="30" rx="15" fill="#ECEAE3"/>
+    <text x="117" y="218" text-anchor="middle" fill="#464540" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16">只读隔离 | 可选 ocr</text>
   </g>
 
-  <g id="arrow-1-2">
-    <line x1="278" y1="222" x2="296" y2="222" stroke="#D6D2C8" stroke-width="2"/>
-    <polygon points="296,216 306,222 296,228" fill="#C24934"/>
+  <!-- Carbon arrow into single Focal Stage 03 -->
+  <text x="762" y="206" text-anchor="middle" fill="#141413" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="22" font-weight="700">→</text>
+
+  <!-- Stage 03: Single Pure-White Focal Proof Gate -->
+  <g id="stage-verify" transform="translate(790 86)">
+    <rect x="0" y="0" width="362" height="238" rx="14" fill="#FFFFFF" stroke="#141413" stroke-width="1.6"/>
+    <text x="26" y="34" fill="#57554E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700">03  回读核验与升级</text>
+    <text x="26" y="72" fill="#141413" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="25" font-weight="700">主 Agent 实证把关</text>
+
+    <text x="26" y="114" fill="#242321" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="19">• 逐条回读：已确认 / 待确认</text>
+    <text x="26" y="146" fill="#242321" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="19">• 单独交代调用方行为影响</text>
+    <text x="26" y="178" fill="#242321" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="19">• 衔接项目 verify-* 与 TLA+</text>
+
+    <rect x="26" y="194" width="256" height="30" rx="15" fill="#141413"/>
+    <text x="154" y="214" text-anchor="middle" fill="#F8F7F4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="600">PASS / NEEDS_CHANGES</text>
   </g>
 
-  <g id="stage-2">
-    <rect x="308" y="80" width="322" height="284" rx="10" fill="#F3F1EC" stroke="#E2DFD7" stroke-width="1.5"/>
-    <text x="326" y="114" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="20" font-weight="700" fill="#141413">2. 按风险选择档位</text>
-
-    <rect x="324" y="128" width="290" height="68" rx="8" fill="#FFFFFF" stroke="#E2DFD7" stroke-width="1"/>
-    <text x="340" y="156" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" font-weight="600" fill="#141413">轻量快速核对</text>
-    <text x="340" y="184" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#57534E">样式、文案与低风险小改</text>
-
-    <rect x="324" y="206" width="290" height="68" rx="8" fill="#FFFFFF" stroke="#C24934" stroke-width="1.8"/>
-    <text x="340" y="234" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" font-weight="700" fill="#C24934">独立干净上下文五维深审</text>
-    <text x="340" y="262" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#57534E">全新只读子 Agent / 异构模型</text>
-
-    <rect x="324" y="284" width="290" height="68" rx="8" fill="#FFFFFF" stroke="#E2DFD7" stroke-width="1"/>
-    <text x="340" y="312" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" font-weight="600" fill="#141413">按需联动 ocr CLI</text>
-    <text x="340" y="340" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#57534E">PR 快照、规则与覆盖率</text>
-  </g>
-
-  <g id="arrow-2-3">
-    <line x1="630" y1="222" x2="648" y2="222" stroke="#D6D2C8" stroke-width="2"/>
-    <polygon points="648,216 658,222 648,228" fill="#C24934"/>
-  </g>
-
-  <g id="stage-3">
-    <rect x="660" y="80" width="238" height="284" rx="10" fill="#FFFFFF" stroke="#E2DFD7" stroke-width="1.5"/>
-    <text x="676" y="118" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="21" font-weight="700" fill="#141413">3. 回读核验主张</text>
-    <line x1="676" y1="134" x2="882" y2="134" stroke="#E2DFD7" stroke-width="1"/>
-    <text x="676" y="176" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" font-weight="600" fill="#141413">主 Agent 逐条回读</text>
-    <text x="676" y="224" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" font-weight="600" fill="#C24934">Reproduced / Uncertain</text>
-    <text x="676" y="264" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#57534E">独立汇报调用方影响</text>
-  </g>
-
-  <g id="arrow-3-4">
-    <line x1="898" y1="222" x2="916" y2="222" stroke="#D6D2C8" stroke-width="2"/>
-    <polygon points="916,216 926,222 916,228" fill="#1E6F50"/>
-  </g>
-
-  <g id="stage-4">
-    <rect x="928" y="80" width="240" height="284" rx="10" fill="#FFFFFF" stroke="#1E6F50" stroke-width="1.6"/>
-    <text x="946" y="118" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="21" font-weight="700" fill="#1E6F50">4. 实证升级与结论</text>
-    <line x1="946" y1="134" x2="1150" y2="134" stroke="#E2DFD7" stroke-width="1"/>
-    <text x="946" y="176" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#141413">亲跑局部秒级快测</text>
-    <text x="946" y="224" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#141413">衔接 verify-* / TLA+</text>
-    <text x="946" y="264" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#57534E">写明已验与未验边界</text>
-  </g>
-
-  <g id="footer">
-    <text x="32" y="406" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#57534E">默认只读不改代码  |  经授权才按 Must Fix 定向修复  |  审查规则坚持严进常删</text>
-  </g>
+  <!-- Footnote -->
+  <line x1="48" y1="344" x2="1152" y2="344" stroke="#E6E3DC" stroke-width="1"/>
+  <text x="48" y="372" fill="#6F6D67" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">默认只读不改业务代码：经授权才按 Must Fix 定向修复，报告固定写明已跑快测与未验证边界。</text>
 </svg>

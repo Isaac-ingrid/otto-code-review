@@ -1,46 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="410" viewBox="0 0 1200 410" role="img" aria-labelledby="t-hero d-hero">
-  <title id="t-hero">otto-code-review — Risk-tiered code review skill for AI coding agents</title>
-  <desc id="d-hero">Shows deterministic Git scope collection, risk grading, five-dimension independent review, and source-verified findings.</desc>
-  <g id="backdrop">
-    <rect x="1" y="1" width="1198" height="408" rx="14" fill="#0F1115" stroke="#2A3140" stroke-width="1.5"/>
-    <rect x="28" y="32" width="4" height="346" rx="2" fill="#E56B55"/>
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1200" height="404" viewBox="0 0 1200 404"
+     role="img" aria-labelledby="ocr-hero-dark-title ocr-hero-dark-desc">
+  <title id="ocr-hero-dark-title">otto-code-review — Risk-tiered code review skill with deterministic pre-flight scope checks</title>
+  <desc id="ocr-hero-dark-desc">Swiss archival editorial hero for otto-code-review: clean monochrome typography on warm paper paired with a crisp white inspection sheet showing a redline Must Fix defect, verified coverage, and read-only boundary.</desc>
+
+  <!-- Warm Swiss archival paper canvas -->
+  <rect x="1" y="1" width="1198" height="402" rx="22" fill="#111110" stroke="#282725" stroke-width="1.5"/>
+
+  <!-- Subtle architectural top & bottom hairlines on left column -->
+  <line x1="54" y1="74" x2="546" y2="74" stroke="#262523" stroke-width="1"/>
+  <line x1="54" y1="312" x2="546" y2="312" stroke="#262523" stroke-width="1"/>
+
+  <!-- Left: Editorial Typography -->
+  <g id="hero-copy" transform="translate(54 44)">
+    <text x="0" y="12" fill="#E06B53" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700" letter-spacing="1.1">RISK-TIERED REVIEW | ZERO-DEP HELPER | READ-ONLY</text>
+
+    <text x="0" y="96" fill="#F5F4F0" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="48" font-weight="750" letter-spacing="-1.4">otto-code-review</text>
+
+    <text x="0" y="150" fill="#DEDCD6" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="24" font-weight="500">Pre-flight diff checks, isolated 5-axis review,</text>
+    <text x="0" y="184" fill="#DEDCD6" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="24" font-weight="500">and source-verified findings.</text>
+
+    <text x="0" y="232" fill="#94918A" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="19">Grade trivial edits light and high-risk diffs deep;</text>
+    <text x="0" y="258" fill="#94918A" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="19">re-read every claim before reporting Must Fix.</text>
+
+    <!-- Single solid carbon stamp + quiet inline tier strip -->
+    <g transform="translate(0 286)">
+      <rect x="0" y="0" width="114" height="32" rx="16" fill="#F5F4F0"/>
+      <text x="57" y="21" text-anchor="middle" fill="#111110" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="600">4 Tiers</text>
+      <text x="132" y="22" fill="#A3A098" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17">light  |  deep  |  ocr  |  prune</text>
+    </g>
   </g>
-  <g id="identity-copy">
-    <text x="52" y="64" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600" fill="#E56B55">AGENT SKILL / READ-ONLY BY DEFAULT</text>
-    <text x="52" y="128" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="50" font-weight="700" fill="#F1F3F5">otto-code-review</text>
-    <text x="52" y="172" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="21" font-weight="500" fill="#F1F3F5">Risk-tiered code review for AI coding agents.</text>
-    <text x="52" y="204" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="19" fill="#9AA4B2">Scope checks, five-axis review, verified claims.</text>
-    <line x1="52" y1="234" x2="510" y2="234" stroke="#2A3140" stroke-width="1.2"/>
-    <text x="52" y="272" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#9AA4B2">01  review_helper.py (Python 3.10+ stdlib)</text>
-    <text x="52" y="310" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#9AA4B2">02  Light check vs isolated 5-axis deep review</text>
-    <text x="52" y="348" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#9AA4B2">03  Reproduced / Uncertain + Behavior impact</text>
-  </g>
-  <g id="focal-inspection-sheet">
-    <rect x="536" y="26" width="634" height="358" rx="12" fill="#161A22" stroke="#2A3140" stroke-width="1.5"/>
-    <rect x="536" y="26" width="634" height="46" rx="12" fill="#1D232E"/>
-    <rect x="536" y="58" width="634" height="14" fill="#1D232E"/>
-    <line x1="536" y1="72" x2="1170" y2="72" stroke="#2A3140" stroke-width="1"/>
-    <circle cx="560" cy="49" r="5" fill="#E56B55"/>
-    <circle cx="578" cy="49" r="5" fill="#E0A44D"/>
-    <circle cx="596" cy="49" r="5" fill="#3FB984"/>
-    <text x="616" y="56" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#9AA4B2">review_helper.py --workspace . --base main</text>
 
-    <rect x="556" y="88" width="594" height="34" rx="6" fill="#2F1D1B"/>
-    <text x="570" y="112" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600" fill="#F79988">[HIGH-RISK]   2 files -&gt; deep review</text>
+  <!-- Right: Single Elevated Pure-White Inspection Sheet -->
+  <g id="hero-proof" transform="translate(588 30)">
+    <rect x="0" y="0" width="560" height="344" rx="16" fill="#181816" stroke="#3D3B37" stroke-width="1.4"/>
 
-    <rect x="556" y="130" width="594" height="34" rx="6" fill="#2C2316"/>
-    <text x="570" y="154" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#E0A44D">[FILE-BLOAT]  src/worker.ts (640L, +88)</text>
+    <!-- Subtle diff-gutter calibration ticks along left sheet edge -->
+    <line x1="-10" y1="86" x2="0" y2="86" stroke="#94918A" stroke-width="1.4"/>
+    <line x1="-10" y1="142" x2="0" y2="142" stroke="#E06B53" stroke-width="1.8"/>
+    <line x1="-10" y1="194" x2="0" y2="194" stroke="#F5F4F0" stroke-width="1.8"/>
 
-    <rect x="556" y="172" width="594" height="34" rx="6" fill="#12161E"/>
-    <text x="570" y="196" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#9AA4B2">[CRLF-FLIP]   docs/api.md (git diff -w)</text>
+    <!-- Sheet header -->
+    <text x="26" y="34" fill="#E06B53" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700" letter-spacing="0.8">INSPECTION SHEET  |  MAIN..HEAD</text>
+    <rect x="424" y="14" width="112" height="28" rx="14" fill="#F5F4F0"/>
+    <text x="480" y="33" text-anchor="middle" fill="#111110" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700">READ-ONLY</text>
+    <line x1="0" y1="54" x2="560" y2="54" stroke="#22211F" stroke-width="1"/>
 
-    <rect x="556" y="214" width="594" height="34" rx="6" fill="#162A23"/>
-    <text x="570" y="238" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#7EE0B5">[VERIFY]      formal/*.tla detected</text>
+    <!-- Section 01: Real Redline Finding -->
+    <text x="26" y="82" fill="#94918A" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="600">01  PRE-FLIGHT &amp; REDLINE FINDING</text>
 
-    <line x1="556" y1="262" x2="1150" y2="262" stroke="#2A3140" stroke-width="1.2"/>
-    <text x="556" y="290" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="700" fill="#E56B55">VERDICT: NEEDS_CHANGES</text>
-    <text x="556" y="318" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#F1F3F5">MUST FIX  src/store.ts:142 (Reproduced)</text>
-    <text x="556" y="346" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18" fill="#9AA4B2">IMPACT    --base now tracks working tree</text>
-    <text x="556" y="372" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#3FB984">COVERAGE  12 / 12 reviewed, 0 skipped</text>
+    <rect x="26" y="96" width="508" height="44" rx="6" fill="#291815"/>
+    <rect x="26" y="96" width="4" height="44" rx="2" fill="#E06B53"/>
+    <text x="44" y="124" fill="#F2B8AC" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="700">-</text>
+    <text x="64" y="124" fill="#F2B8AC" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">src/store.ts:142  empty catch swallows write error</text>
+
+    <rect x="26" y="148" width="508" height="44" rx="6" fill="#22211F"/>
+    <rect x="26" y="148" width="4" height="44" rx="2" fill="#F5F4F0"/>
+    <text x="44" y="176" fill="#F5F4F0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="700">+</text>
+    <text x="64" y="176" fill="#F5F4F0" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">Verified in source: ack fires before disk flush</text>
+
+    <!-- Single quiet divider -->
+    <line x1="26" y1="210" x2="534" y2="210" stroke="#22211F" stroke-width="1"/>
+
+    <!-- Section 02: Coverage & Gate Readouts -->
+    <text x="26" y="236" fill="#94918A" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="600">02  COVERAGE &amp; VERIFICATION GATE</text>
+
+    <text x="26" y="268" fill="#CCCAC4" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">Reviewed files</text>
+    <text x="534" y="268" text-anchor="end" fill="#F5F4F0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700">12 / 12  (0 skipped)</text>
+
+    <text x="26" y="298" fill="#CCCAC4" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">Helper alerts</text>
+    <text x="534" y="298" text-anchor="end" fill="#F5F4F0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700">1 high-risk, 1 bloat</text>
+
+    <text x="26" y="328" fill="#CCCAC4" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">Local quick test</text>
+    <text x="534" y="328" text-anchor="end" fill="#F5F4F0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700">7 passed (read-only)</text>
   </g>
 </svg>

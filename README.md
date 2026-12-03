@@ -6,11 +6,11 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/readme/en/hero-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="./assets/readme/en/hero-light.svg">
-    <img src="./assets/readme/en/hero-light.svg" width="100%" alt="otto-code-review hero showing review_helper.py scope alerts, risk tiering, and source-verified verdict output">
+    <img src="./assets/readme/en/hero-light.svg" width="100%" alt="otto-code-review hero showing deterministic pre-flight diff checks, a verified redline Must Fix defect, and read-only coverage metrics">
   </picture>
 </p>
 
-**`otto-code-review` is a risk-tiered code review skill for AI coding agents.** A zero-dependency Python helper inspects your Git diff first—flagging out-of-scope files, high-risk directories, file bloat, CRLF line-ending flips, and local verification assets—before routing to either a quick check or an isolated read-only five-axis review where every finding is re-verified against source.
+**`otto-code-review` is a risk-tiered code review skill for AI coding agents.** A zero-dependency Python helper inspects Git diffs for scope drift, bloat, CRLF flips, and local verification assets first, then routes work to a light check or an isolated five-axis review where every finding is re-read against source.
 
 <p align="center">
   <a href="#why-it-exists">Why It Exists</a> |
@@ -23,19 +23,42 @@
 
 ## Why It Exists
 
-Asking an AI coding agent to "review my diff" typically fails in two predictable ways: small copy edits get bogged down in heavy review ceremonies, while multi-module changes receive shallow style nits that miss silent error swallowing, mock-only tests, plan scope drift, or skipped files.
+Asking an agent to "review my changes" usually breaks at both ends: tiny copy edits trigger slow multi-pass ceremonies, while multi-module diffs get superficial naming nits that miss silent error swallowing, mock-only tests, out-of-scope edits, or skipped files.
 
-`otto-code-review` separates deterministic collection from judgment:
+<table width="100%">
+  <tr>
+    <td width="50%" valign="top">
+      <strong>1. Deterministic Pre-Flight Helper</strong><br>
+      <code>scripts/review_helper.py</code> (Python 3.10+ stdlib only) reports exact hunks, renames/deletes, <code>--allow</code> scope drift, file bloat, CRLF flips, and repo verification assets.
+    </td>
+    <td width="50%" valign="top">
+      <strong>2. Risk-Tiered Isolation</strong><br>
+      Copy and low-risk edits take a light check; concurrency, storage, auth, contracts, and flagged paths run in a fresh read-only subagent or separate model.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>3. Source-Verified Claims Only</strong><br>
+      The host agent re-reads every subagent or <code>ocr</code> claim against source, splitting findings into <strong>Reproduced</strong> (with <code>file:line</code>) and <strong>Uncertain</strong>.
+    </td>
+    <td width="50%" valign="top">
+      <strong>4. Mandatory Coverage &amp; Impact</strong><br>
+      Reports <code>total / reviewed / skipped</code> counts, caller-facing <strong>Behavior &amp; Impact</strong> changes, exact quick tests run, and explicit unverified layers.
+    </td>
+  </tr>
+</table>
 
-- **Risk-tiered execution:** UI copy and low-risk tweaks run a quick check; concurrency, persistence, auth, public contracts, and flagged directories run in a fresh read-only subagent or separate model so the reviewer cannot rationalize its own edits.
-- **Deterministic pre-flight checks:** `scripts/review_helper.py` uses Python 3.10+ stdlib only to report exact hunk ranges, renamed/deleted paths, `--allow` plan drift, oversized file growth, whole-file CRLF flips, and repo verification assets (`verify-*` skills, `formal/*.tla`, `.opencodereview/rule.json`).
-- **Source-verified findings only:** Claims from subagents or optional `ocr` runs are re-read by the host agent and split into **Reproduced** (confirmed with `file:line` and evidence) and **Uncertain** (explicitly stating what remains unproven).
-- **Mandatory coverage and impact:** Large diffs report `total / reviewed / skipped` counts with explicit skip reasons, plus a dedicated **Behavior & Impact** section for intentional caller or CLI changes.
-- **Honest verification boundaries:** Every report lists the exact local quick tests executed and explicitly names unverified layers instead of treating unrelated green tests as full acceptance.
+### Concrete Review Upgrade
+
+| Typical AI Diff Review | With `otto-code-review` |
+| --- | --- |
+| *"Looks clean overall. Consider renaming `tmp` to `result` for readability."* | **`MUST FIX` `src/store.ts:142` (Reproduced)** — empty `catch` swallows write error before `ack()` fires; confirmed in source and local contract test. |
+| Silently reviews 8 of 14 changed files in a large PR without noting omissions. | Prints **`14 / 14 reviewed · 0 skipped`** and flags `src/worker.ts` (`640 lines, +88`) plus `docs/api.md` whole-file CRLF flip. |
+| Runs heavy multi-agent review on a 2-line typo fix, or skips `formal/` checks on a protocol edit. | Routes typos to **Light Check**; detects `formal/*.tla` / `verify-*` assets and requires paired regression + model verification. |
 
 ### Sample Pre-Flight Output
 
-Running `scripts/review_helper.py` on a repository produces a compact, machine- and agent-readable inventory before any LLM reviews a line of code:
+Before any model reviews a line of code, `scripts/review_helper.py` emits a compact scope and risk summary:
 
 ```text
 # 待审改动清单（范围：main..working-tree）
@@ -53,30 +76,34 @@ Running `scripts/review_helper.py` on a repository produces a compact, machine- 
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/readme/en/pipeline-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="./assets/readme/en/pipeline-light.svg">
-    <img src="./assets/readme/en/pipeline-light.svg" width="100%" alt="Four-stage otto-code-review pipeline: collect scope, grade risk, verify claims against source, and escalate verification">
+    <img src="./assets/readme/en/pipeline-light.svg" width="100%" alt="Three-stage otto-code-review workflow: Stage 1 runs review_helper.py pre-flight checks; Stage 2 grades risk for light or isolated 5-axis deep review; Stage 3 steps forward as the host proof gate to re-read findings and escalate verification">
   </picture>
 </p>
 
-### Review Tiers
-
 | Tier | Trigger Condition | Execution Path |
 | --- | --- | --- |
-| **Light Check** | Copy, styling, or low-risk edits with zero high-risk, bloat, or protocol alerts | `review_helper.py` -> verify reuse, i18n pairing, behavior impact, and local quick test |
-| **Isolated Deep Review** | Core logic, concurrency, storage, auth, public contracts, or any script alert | `review_helper.py` -> clean read-only subagent 5-axis audit -> host line-by-line re-read -> verification escalation |
-| **PR / Rule Dispatch (`ocr`)** | GitHub PR URL/number, large multi-file branches, or repos with `.opencodereview/rule.json` | Optional `ocr` CLI bridge (`references/ocr-integration.md`) merged into the same verification and reporting rules |
-| **Rule Pruning** | Periodic hygiene on `AGENTS.md`, `REVIEW.md`, or `.opencodereview/rule.json` | Propose removing stale, noisy, or script-covered rules under strict add / frequent prune criteria |
+| **Light Check** | Styling, copy, or small low-risk edits with zero script alerts | `review_helper.py` -> check reuse, i18n pairing, behavior impact, and local quick test |
+| **Isolated Deep Review** | Core logic, concurrency, storage, auth, public contracts, or any risk/bloat/asset alert | `review_helper.py` -> fresh read-only subagent 5-axis audit -> host line-by-line re-read -> verification escalation |
+| **PR / Rule Dispatch (`ocr`)** | GitHub PR URL/number, large branches, or repos with `.opencodereview/rule.json` | Optional `ocr` CLI bridge ([references/ocr-integration.md](./references/ocr-integration.md)) merged into the same proof gate |
+| **Rule Pruning** | Periodic hygiene on `AGENTS.md`, `REVIEW.md`, or `.opencodereview/rule.json` | Propose deleting stale, noisy, or linter-covered rules (strict add, frequent prune) |
 
-### Five Audit Dimensions
+> [!IMPORTANT]
+> **Read-only by default.** `otto-code-review` never modifies source files, tests, or docs unless you explicitly authorize fixes (for example, "review and fix"). Every reported `Must Fix` must be re-read against real source by the host agent.
 
-1. **End-to-end closure, packaging, and real tests** — checks post-build self-containment, cross-platform behavior (Windows/POSIX paths, line endings, locks), process invariants, and blocks mock-only tests, long `sleep`s, or tests that mutate real user state.
-2. **Reuse and file-bloat control** — flags reimplemented shared utilities and blocks stuffing new independent responsibilities into already oversized files.
-3. **Dead code and maintainability** — trims unreachable branches, redundant type guards, and over-engineered state machines.
-4. **Runtime defects** — catches null/bounds crashes, async cancellation leaks, silent empty `catch` blocks, blocking I/O on request paths, missing i18n pairs, and dangling references to deleted files.
-5. **Security and compatibility** — inspects injection, path traversal, auth bypass, secret leaks, storage migrations, undeclared breaking API/CLI changes, and lockfile consistency.
+<details>
+<summary><strong>Five Audit Dimensions (deep-review rubric)</strong></summary>
+
+1. **Closure, packaging & real tests** — post-build self-containment, Windows/POSIX path & lock safety, process invariants; blocks mock-only tests, fixed long `sleep`s, and tests that touch real user state.
+2. **Reuse & file-bloat control** — flags reimplemented shared utilities and blocks adding independent responsibilities into already oversized files.
+3. **Dead code & maintainability** — trims unreachable branches, redundant type guards, and over-engineered state machines.
+4. **Runtime defects** — catches null/bounds crashes, async cancellation leaks, empty `catch` blocks, blocking I/O on request paths, missing i18n pairs, and dangling references to deleted files.
+5. **Security & compatibility** — inspects injection, path traversal, auth bypass, secret leaks, storage migrations, undeclared breaking API/CLI changes, and lockfile drift.
+
+</details>
 
 ## Quick Start
 
-**Requirements:** Git and Python 3.10+ (standard library only; no `pip install`). **No extra configuration or API keys are required.** Optional `ocr` CLI (`npm i -g @alibaba-group/open-code-review@latest`) is only needed for GitHub PR mode or `.opencodereview/rule.json` dispatch.
+**Requirements:** Git and Python 3.10+ (standard library only; no `pip install`). **No extra configuration or API keys are required.** Optional `ocr` CLI (`npm i -g @alibaba-group/open-code-review@latest`) is only needed for GitHub PR mode or `.opencodereview/rule.json` rule dispatch.
 
 ### 1. Install the skill
 
@@ -86,29 +113,29 @@ Running `scripts/review_helper.py` on a repository produces a compact, machine- 
 Please install this skill: https://github.com/Isaac-ingrid/otto-code-review
 ```
 
-**Option B — Install via CLI** (optional installer; requires Node.js only for `npx`, not for running this skill):
+**Option B — Install via CLI** (optional installer; `npx` requires Node.js, the skill itself does not):
 
 ```bash
 npx skills add Isaac-ingrid/otto-code-review
 ```
 
-**Option C — Manual clone** into your repository's `.agents/skills/` directory:
+**Option C — Manual clone** into `.agents/skills/`:
 
 ```bash
 git clone https://github.com/Isaac-ingrid/otto-code-review.git .agents/skills/otto-code-review
 ```
 
-### 2. Verify the helper script locally
+### 2. Verify locally (safe, read-only)
 
-Run one read-only command against any Git repository (use `python3` on macOS/Linux, or `py -3` / `python` on Windows):
+Run the helper against any Git repository (use `python3` on macOS/Linux, `py -3` or `python` on Windows):
 
 ```bash
 python .agents/skills/otto-code-review/scripts/review_helper.py --workspace .
 ```
 
-**Done when:** the script exits with code `0`, prints the resolved diff scope (`working-tree`, `auto:main...HEAD`, or `auto:HEAD~1..HEAD`), lists changed files with line hunk ranges, and reports any detected repo rule files or verification assets.
+**Done when:** exits `0`, prints the resolved diff scope (`working-tree`, `auto:main...HEAD`, or `auto:HEAD~1..HEAD`), lists changed files with hunk ranges, and reports detected rule files or verification assets.
 
-To run the bundled regression suite:
+Run the bundled regression suite:
 
 ```bash
 python -m unittest discover -s .agents/skills/otto-code-review/tests -v
@@ -116,41 +143,19 @@ python -m unittest discover -s .agents/skills/otto-code-review/tests -v
 
 **Done when:** all 7 tests pass (`OK`).
 
+> [!TIP]
+> Add a `## Dev Conventions (otto-dev)` section in your repo's `AGENTS.md` (expand the optional block below) so `review_helper.py` flags your high-risk, do-not-edit, and formal-watch paths automatically.
+
 ## Examples
 
-### Review working-tree changes against a plan
-
-```text
-Use otto-code-review to review my current changes against main.
-Allowed scope from our plan: src/export/** and tests/export/*.
-Do not edit files; report Reproduced vs Uncertain findings.
-```
-
-### Cross-check a large branch with optional `ocr` rules
-
-```text
-Use otto-code-review in PR/rule-dispatch mode on my feature branch against main.
-Verify file coverage, check behavior changes for existing CLI callers, and confirm whether formal/ checks need to run.
-```
-
-### Prune stale review rules
-
-```text
-Run otto-code-review in rule-pruning mode on AGENTS.md and REVIEW.md.
-List any rules that are already enforced by linters/tests or never recurred.
-```
-
-## Boundaries, Privacy & Data
-
-- **Read-only by default:** Never modifies source files, tests, or docs unless you explicitly ask to fix confirmed findings.
-- **No extra credentials & local-first data boundary:** Default runs execute `review_helper.py` locally with zero network calls and send no code outside your active coding-agent session. External network requests happen only if you explicitly invoke optional `ocr` Native mode (sends diffs to your own configured LLM provider) or GitHub PR mode (`gh` CLI).
-- **Platform & host compatibility:** `review_helper.py` and its 7 regression tests are verified on Windows (Python 3.10+); macOS and Linux have no platform-specific assumptions in code and are pending live hardware verification. Hosts that do not support spawning read-only subagents degrade to an explicit read-only review pass in the current session and label context as unisolated.
-- **Scope & companion skill:** Evaluates written diffs and tests, not unstarted specs; detects `formal/*.tla` and `verify-*` assets and escalates when high-risk protocols lack proof—use [otto-formal-verify](https://github.com/Isaac-ingrid/otto-formal-verify) to design Sweep Grids, Bounded TLA+ models, or isolated verification harnesses.
+- **Review working tree against a plan:** `Use otto-code-review against main. Allowed scope: src/export/** and tests/export/*. Keep read-only and group findings into Reproduced vs Uncertain.`
+- **Cross-check a large branch with `ocr`:** `Use otto-code-review in PR/rule-dispatch mode against main. Verify file coverage, caller behavior impact, and whether formal/ checks need to run.`
+- **Prune noisy review rules:** `Run otto-code-review in rule-pruning mode on AGENTS.md and REVIEW.md; list rules already enforced by linters/tests or never triggered again.`
 
 <details>
-<summary><strong>Optional project conventions in AGENTS.md &amp; .opencodereview/rule.json</strong></summary>
+<summary><strong>Optional: declare risk boundaries in AGENTS.md &amp; .opencodereview/rule.json</strong></summary>
 
-Add a section whose heading contains `otto-dev` (also compatible with `oil-dev` or `dev-profile`) in your repo's `AGENTS.md` or `CLAUDE.md` so `review_helper.py` flags risk boundaries automatically:
+Add a heading containing `otto-dev` (also compatible with `oil-dev` or `dev-profile`) in `AGENTS.md` or `CLAUDE.md`:
 
 ```markdown
 ## Dev Conventions (otto-dev)
@@ -166,17 +171,31 @@ For path-scoped `ocr` rules, place `.opencodereview/rule.json` at the repo root 
 
 </details>
 
+## Boundaries, Privacy & Data
+
+- **Read-only by default:** Never modifies code, tests, or docs unless you explicitly request fixes.
+- **No extra credentials & local-first data:** `review_helper.py` runs offline locally and sends zero code outside your active coding-agent session. External network calls happen only if you explicitly invoke optional `ocr` Native mode (sends diffs to your own configured LLM provider) or GitHub PR mode (`gh` CLI).
+- **Platform & host compatibility:** `review_helper.py` and all 7 tests are verified on Windows (Python 3.10+); macOS and Linux have no platform-specific assumptions in code and are pending live hardware verification. Hosts without subagents degrade to an explicit read-only pass in the current session and label context as unisolated.
+- **Scope & companion skill:** Evaluates written diffs and tests, not unstarted specs; detects `formal/*.tla` and `verify-*` assets and escalates gaps—use [otto-formal-verify](https://github.com/Isaac-ingrid/otto-formal-verify) to design Sweep Grids, Bounded TLA+ models, or isolated verification harnesses.
+
 ## Repository Layout
 
-| Path | Role |
-| --- | --- |
-| [SKILL.md](./SKILL.md) | Primary agent instructions: risk tiering, workflow, output contract |
-| [references/review-playbook.md](./references/review-playbook.md) | Five-dimension rubric, isolated subagent prompt, strict rule-pruning criteria |
-| [references/ocr-integration.md](./references/ocr-integration.md) | Optional `ocr` CLI delegation, native mode, and `rule.json` guide |
-| [scripts/review_helper.py](./scripts/review_helper.py) | Zero-dependency Git diff, scope, bloat, CRLF-flip, and verification-asset collector |
-| [tests/test_review_helper.py](./tests/test_review_helper.py) | Automated regression tests for `review_helper.py` |
+```text
+otto-code-review/
+├── SKILL.md                         # Risk-tiered workflow, verification gate & output contract
+├── README.md                        # English homepage
+├── README.zh-CN.md                  # Chinese homepage
+├── LICENSE                          # MIT License
+├── assets/readme/                   # Adaptive Light/Dark pure SVGs (en & zh-CN)
+├── references/
+│   ├── review-playbook.md           # Five-axis rubric, isolated subagent prompt & rule pruning
+│   └── ocr-integration.md           # Optional ocr CLI delegation, native & rule.json guide
+├── scripts/
+│   └── review_helper.py             # Zero-dep Git diff, scope, bloat, CRLF & asset collector
+└── tests/
+    └── test_review_helper.py        # 7 automated regression tests
+```
 
-## Companion Skill & License
+## License
 
-- Companion verification methodology: [otto-formal-verify](https://github.com/Isaac-ingrid/otto-formal-verify)
-- License: [MIT](./LICENSE)
+Released under the [MIT License](./LICENSE). Companion verification skill: [otto-formal-verify](https://github.com/Isaac-ingrid/otto-formal-verify).
