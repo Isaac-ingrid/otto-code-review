@@ -74,7 +74,11 @@ DEV_PROFILE_KEYS = {
 DEV_PROFILE_GLOB_KEYS = {"high_risk", "do_not_edit", "heavy_build", "formal_watch"}
 DEV_PROFILE_HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 DEV_PROFILE_ITEM_RE = re.compile(r"^\s*[-*+]\s+([^:：]+?)\s*[:：]\s*(.*)$")
-DEV_PROFILE_CODE_RE = re.compile(r"`([^`]+)`")
+DEV_PROFILE_CODE_RE = re.compile(r"`([^`]*)`")
+FENCE_OPEN_RE = re.compile(r"^\s*(`{3,}|~{3,})")
+DRIVE_PREFIX_RE = re.compile(r"^[A-Za-z]:")
+LEADING_DOTSLASH_RE = re.compile(r"^(?:\./)+")
+FILE_LIMIT_VALUE_RE = re.compile(r"^(\d+)(?:\s*(?:行|lines?))?$", re.IGNORECASE)
 
 BUILTIN_VERIFICATION_PATTERNS = [
     "formal/**",
@@ -93,46 +97,275 @@ def _to_posix(path: Path, root: Path) -> str:
     return path.relative_to(root).as_posix()
 
 
+def _norm_rel(path: str) -> str:
+    return LEADING_DOTSLASH_RE.sub("", path.replace("\\", "/"))
+
+
+def validate_do_not_edit_pattern(pattern: str) -> str | None:
+    """按照共享 otto-dev 契约校验规则，命中 5 类不可判定情况则返回原因代码。"""
+    raw = (pattern or "").strip()
+    if not raw:
+        return "empty_pattern"
+    norm_slashes = raw.replace("\\", "/")
+    if norm_slashes.startswith("!"):
+        return "negated_pattern_unsupported"
+    if norm_slashes.startswith("/") or norm_slashes.startswith("~") or DRIVE_PREFIX_RE.match(norm_slashes):
+        return "absolute_path"
+    if ".." in norm_slashes.split("/"):
+        return "parent_traversal"
+    norm_rel = LEADING_DOTSLASH_RE.sub("", norm_slashes)
+    if not norm_rel or norm_rel == ".":
+        return "empty_pattern"
+    i = 0
+    n = len(norm_rel)
+    while i < n:
+        if norm_rel[i] == "[":
+            close = norm_rel.find("]", i + 1)
+            if close == -1:
+                return "unclosed_bracket"
+            i = close + 1
+        else:
+            i += 1
+    return None
+
+
+def _extract_profile_tokens(raw_rhs: str, key: str) -> list[str]:
+    rhs = raw_rhs.strip()
+    if not rhs:
+        return []
+    if key in DEV_PROFILE_GLOB_KEYS:
+        pieces: list[str] = []
+        buf: list[str] = []
+        in_bt = False
+        for ch in rhs:
+            if ch == "`":
+                in_bt = not in_bt
+                buf.append(ch)
+            elif not in_bt and ch in {",", "，", "、"}:
+                pieces.append("".join(buf).strip())
+                buf = []
+            else:
+                buf.append(ch)
+        pieces.append("".join(buf).strip())
+
+        out: list[str] = []
+        for piece in pieces:
+            if not piece:
+                out.append("")
+                continue
+            if "`" in piece:
+                spans = DEV_PROFILE_CODE_RE.findall(piece)
+                if spans and piece.startswith("`") and piece.endswith("`"):
+                    out.extend(s.strip() for s in spans)
+                    continue
+                if spans:
+                    out.extend(s.strip() for s in spans)
+                    continue
+            out.append(piece)
+        return out
+
+    if "`" in rhs:
+        spans = DEV_PROFILE_CODE_RE.findall(rhs)
+        if spans:
+            return [s.strip() for s in spans]
+    return [rhs]
+
+
+def _parse_dev_profile_detailed(text: str, source_name: str) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    lines = text.lstrip("\ufeff").splitlines()
+    level = 0
+    start_line = 0
+    in_section = False
+    in_fence = False
+    fence_char = ""
+    fence_len = 0
+    values: dict[str, list[str]] = {}
+    diagnostics: list[str] = []
+    invalid_do_not_edit: list[dict[str, str]] = []
+
+    for line_no, line in enumerate(lines, start=1):
+        fence_match = FENCE_OPEN_RE.match(line)
+        if fence_match:
+            marker = fence_match.group(1)
+            if not in_fence:
+                in_fence = True
+                fence_char, fence_len = marker[0], len(marker)
+            elif (
+                marker[0] == fence_char
+                and len(marker) >= fence_len
+                and not line[fence_match.end() :].strip()
+            ):
+                in_fence = False
+                fence_char, fence_len = "", 0
+            continue
+        if in_fence:
+            continue
+
+        heading = DEV_PROFILE_HEADING_RE.match(line)
+        if heading:
+            depth = len(heading.group(1))
+            title_lower = heading.group(2).lower()
+            is_profile_heading = any(marker in title_lower for marker in DEV_PROFILE_MARKERS)
+            if in_section:
+                if depth <= level:
+                    in_section = False
+                    if is_profile_heading:
+                        diagnostics.append(f"duplicate_profile_section:{source_name}:{line_no}")
+                elif is_profile_heading:
+                    diagnostics.append(f"duplicate_profile_section:{source_name}:{line_no}")
+                continue
+            if start_line:
+                if is_profile_heading:
+                    diagnostics.append(f"duplicate_profile_section:{source_name}:{line_no}")
+                continue
+            if is_profile_heading:
+                level, start_line, in_section = depth, line_no, True
+            continue
+
+        item = DEV_PROFILE_ITEM_RE.match(line) if in_section else None
+        if not item:
+            continue
+        raw_label = re.sub(r"[*`_]", "", item.group(1)).strip()
+        key = DEV_PROFILE_KEYS.get(raw_label.lower())
+        if not key:
+            if raw_label:
+                diagnostics.append(f"unknown_profile_key:{raw_label}")
+            continue
+        tokens = _extract_profile_tokens(item.group(2), key)
+
+        if key == "do_not_edit":
+            if not tokens:
+                invalid_do_not_edit.append({"pattern": "", "reason": "empty_pattern"})
+                diagnostics.append("invalid_do_not_edit:empty_pattern")
+                continue
+            for pat in tokens:
+                err = validate_do_not_edit_pattern(pat)
+                if err:
+                    invalid_do_not_edit.append({"pattern": pat, "reason": err})
+                    diag = "invalid_do_not_edit:empty_pattern" if err == "empty_pattern" else f"invalid_do_not_edit:{err}:{pat}"
+                    diagnostics.append(diag)
+                else:
+                    values.setdefault(key, []).append(pat)
+            continue
+
+        non_empty = [tok for tok in tokens if tok]
+        if not tokens or any(not tok for tok in tokens):
+            if key == "file_limit":
+                diagnostics.append("invalid_file_limit:")
+            else:
+                diagnostics.append(f"empty_profile_value:{key}")
+        if non_empty:
+            values.setdefault(key, []).extend(non_empty)
+
+    if not start_line:
+        return None, {"diagnostics": [], "invalid_do_not_edit": []}
+    if not values and not invalid_do_not_edit:
+        diagnostics.append(f"empty_profile_section:{source_name}:{start_line}")
+    return {"source": f"{source_name}:{start_line}", **values}, {
+        "diagnostics": diagnostics,
+        "invalid_do_not_edit": invalid_do_not_edit,
+    }
+
+
+def _read_file_from_ref(root: Path, ref: str, rel_path: str) -> str | None:
+    try:
+        proc = subprocess.run(
+            ["git", "show", f"{ref}:{rel_path}"],
+            cwd=str(root),
+            capture_output=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    if proc.returncode != 0:
+        return None
+    return proc.stdout[:200_000].decode("utf-8", errors="replace")
+
+
+def _load_dev_profile_with_meta(
+    root: Path,
+    trusted_ref: str | None = None,
+) -> tuple[dict[str, Any] | None, str, list[str], dict[str, Any]]:
+    """读取 AGENTS.md / CLAUDE.md 中的 otto-dev 约定；优先读取可信基线并 Fail-Closed 合并 glob。"""
+    trust = "none"
+    found_profiles: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
+
+    if trusted_ref:
+        for name in DEV_PROFILE_FILES:
+            text = _read_file_from_ref(root, trusted_ref, name)
+            if text is not None:
+                parsed, meta = _parse_dev_profile_detailed(text, f"{trusted_ref}:{name}")
+                if parsed:
+                    found_profiles.append((name, parsed, meta))
+        if found_profiles:
+            trust = "trusted_base_ref"
+
+    if not found_profiles:
+        for name in DEV_PROFILE_FILES:
+            path = root / name
+            if not path.is_file() or path.is_symlink():
+                continue
+            try:
+                text = path.read_bytes()[:200_000].decode("utf-8", errors="replace")
+            except OSError:
+                continue
+            parsed, meta = _parse_dev_profile_detailed(text, name)
+            if parsed:
+                found_profiles.append((name, parsed, meta))
+        if found_profiles:
+            trust = "untrusted_working_tree"
+
+    if not found_profiles:
+        return None, trust, [], {"diagnostics": [], "invalid_do_not_edit": []}
+
+    diagnostics: list[str] = []
+    invalid_do_not_edit: list[dict[str, str]] = []
+    for _, _, meta in found_profiles:
+        for diag in meta.get("diagnostics", []):
+            if diag not in diagnostics:
+                diagnostics.append(diag)
+        for inv in meta.get("invalid_do_not_edit", []):
+            if inv not in invalid_do_not_edit:
+                invalid_do_not_edit.append(inv)
+
+    if len(found_profiles) == 1:
+        return found_profiles[0][1], trust, [], {
+            "diagnostics": diagnostics,
+            "invalid_do_not_edit": invalid_do_not_edit,
+        }
+
+    conflicts: list[str] = []
+    merged: dict[str, Any] = {"source": ", ".join(p["source"] for _, p, _ in found_profiles)}
+    all_keys: set[str] = set()
+    for _, prof, _ in found_profiles:
+        all_keys.update(k for k in prof if k != "source")
+
+    for key in sorted(all_keys):
+        per_file = [(name, prof.get(key, [])) for name, prof, _ in found_profiles if prof.get(key)]
+        if not per_file:
+            continue
+        if key in DEV_PROFILE_GLOB_KEYS:
+            combined: list[str] = []
+            for _, vals in per_file:
+                for v in vals:
+                    if v not in combined:
+                        combined.append(v)
+            merged[key] = combined
+        else:
+            merged[key] = per_file[0][1]
+            if len(per_file) > 1 and per_file[0][1] != per_file[1][1]:
+                conflicts.append(f"profile_conflict:{key}({per_file[0][0]}!={per_file[1][0]})")
+
+    return merged, trust, conflicts, {
+        "diagnostics": diagnostics,
+        "invalid_do_not_edit": invalid_do_not_edit,
+    }
+
+
 def _load_dev_profile(root: Path) -> dict[str, Any] | None:
     """读取 AGENTS.md / CLAUDE.md 中标题含 otto-dev / oil-dev / dev-profile 的约定小节。"""
-    for name in DEV_PROFILE_FILES:
-        path = root / name
-        if not path.is_file() or path.is_symlink():
-            continue
-        lines = path.read_bytes()[:200_000].decode("utf-8", errors="ignore").splitlines()
-        level = 0
-        start_line = 0
-        in_fence = False
-        values: dict[str, list[str]] = {}
-        for line_no, line in enumerate(lines, start=1):
-            if line.lstrip().startswith(("```", "~~~")):
-                in_fence = not in_fence
-                continue
-            if in_fence:
-                continue
-            heading = DEV_PROFILE_HEADING_RE.match(line)
-            if heading:
-                depth = len(heading.group(1))
-                if start_line and depth <= level:
-                    break
-                title_lower = heading.group(2).lower()
-                if not start_line and any(marker in title_lower for marker in DEV_PROFILE_MARKERS):
-                    level, start_line = depth, line_no
-                continue
-            item = DEV_PROFILE_ITEM_RE.match(line) if start_line else None
-            if not item:
-                continue
-            key = DEV_PROFILE_KEYS.get(re.sub(r"[*`_]", "", item.group(1)).strip().lower())
-            if not key:
-                continue
-            raw = item.group(2).strip()
-            found = DEV_PROFILE_CODE_RE.findall(raw)
-            if not found and raw:
-                found = re.split(r"[、,，]", raw) if key in DEV_PROFILE_GLOB_KEYS else [raw]
-            values.setdefault(key, []).extend(v.strip() for v in found if v.strip())
-        if start_line:
-            return {"source": f"{name}:{start_line}", **values}
-    return None
+    profile, _, _, _ = _load_dev_profile_with_meta(root, None)
+    return profile
 
 
 def _discover_verification_assets(root: Path) -> dict[str, Any]:
@@ -180,17 +413,48 @@ def _discover_verification_assets(root: Path) -> dict[str, Any]:
     return assets
 
 
-def _matches_any(path: str, patterns: list[str]) -> bool:
-    """`*` 与 `**` 都可跨目录匹配；以 `/` 结尾的模式表示整个目录。"""
-    for pattern in patterns:
-        normalized = pattern.strip().removeprefix("./").replace("\\", "/")
-        if not normalized:
-            continue
-        if normalized.endswith("/"):
-            normalized += "**"
-        if fnmatch.fnmatchcase(path, normalized) or path == normalized:
-            return True
-    return False
+def _match_segments(path_segs: list[str], pat_segs: list[str]) -> bool:
+    m, k = len(path_segs), len(pat_segs)
+    dp = [False] * (k + 1)
+    dp[0] = True
+    for j in range(1, k + 1):
+        if pat_segs[j - 1] == "**":
+            dp[j] = dp[j - 1]
+    for i in range(1, m + 1):
+        nxt = [False] * (k + 1)
+        p_seg = path_segs[i - 1]
+        for j in range(1, k + 1):
+            q_seg = pat_segs[j - 1]
+            if q_seg == "**":
+                nxt[j] = nxt[j - 1] or dp[j]
+            elif dp[j - 1] and fnmatch.fnmatchcase(p_seg, q_seg):
+                nxt[j] = True
+        dp = nxt
+    return dp[k]
+
+
+def _match_glob(path: str, pattern: str, *, case_sensitive: bool = True) -> bool:
+    if validate_do_not_edit_pattern(pattern) is not None:
+        return False
+    norm_path = _norm_rel(path)
+    norm_pat = _norm_rel(pattern.strip())
+    if not norm_pat:
+        return False
+    if norm_pat.endswith("/"):
+        norm_pat += "**"
+    if not case_sensitive:
+        norm_path = norm_path.casefold()
+        norm_pat = norm_pat.casefold()
+    path_segs = [seg for seg in norm_path.split("/") if seg]
+    pat_segs = [seg for seg in norm_pat.split("/") if seg]
+    if not pat_segs:
+        return False
+    return _match_segments(path_segs, pat_segs)
+
+
+def _matches_any(path: str, patterns: list[str], *, case_sensitive: bool = True) -> bool:
+    """支持 `/**/` 零层折叠、保留前导点、按场景区分大小写；以 `/` 结尾表示整个目录。"""
+    return any(_match_glob(path, pattern, case_sensitive=case_sensitive) for pattern in patterns)
 
 
 def _run_git(root: Path, args: list[str]) -> tuple[int, str, str]:
@@ -411,11 +675,13 @@ def _detect_line_ending_flips(
     files: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
     """精准识别整文件因 CRLF/LF 换行翻写造成的虚假大 Diff。"""
+    # _detect_line_ending_flips uses f['total_lines']; default None safely in filter
     candidates = [
         f
         for f in files
         if f["status"] == "modified"
         and not f.get("binary")
+        and f["total_lines"] is not None
         and f["total_lines"] >= LINE_ENDING_FLIP_MIN_LINES
         and f["added"] == f["deleted"]
         and f["added"] >= f["total_lines"] - 1
@@ -447,15 +713,100 @@ def _detect_line_ending_flips(
     return flips
 
 
-def _resolve_file_limits(profile: dict[str, Any] | None) -> tuple[int, int]:
+def _resolve_file_limits_with_diagnostics(profile: dict[str, Any] | None) -> tuple[int, int, list[str]]:
+    diagnostics: list[str] = []
     if profile:
         for raw in profile.get("file_limit", []):
-            match = re.search(r"\b(\d+)\b", str(raw))
-            if match:
+            text = str(raw).strip()
+            match = FILE_LIMIT_VALUE_RE.fullmatch(text)
+            if match and len(match.group(1)) <= 6:
                 val = int(match.group(1))
                 if 50 <= val <= 100_000:
-                    return val, val
-    return DEFAULT_FILE_LINE_LIMIT, DEFAULT_NEW_FILE_LINE_LIMIT
+                    return val, val, diagnostics
+            snippet = text[:32] + ("..." if len(text) > 32 else "")
+            diagnostics.append(f"invalid_file_limit:{snippet}")
+    return DEFAULT_FILE_LINE_LIMIT, DEFAULT_NEW_FILE_LINE_LIMIT, diagnostics
+
+
+def _resolve_target_tree_ref(staged: bool, scope: str, range_args: list[str]) -> str | None:
+    if staged or scope == "working-tree" or scope.endswith("..working-tree"):
+        return None
+    if range_args:
+        rng = range_args[0]
+        if "..." in rng:
+            return rng.split("...", 1)[1] or "HEAD"
+        if ".." in rng:
+            return rng.split("..", 1)[1] or "HEAD"
+    return None
+
+
+def _count_git_object_lines(root: Path, obj_spec: str) -> int | None:
+    try:
+        proc = subprocess.run(
+            ["git", "-c", "core.quotePath=false", "cat-file", "-p", obj_spec],
+            cwd=str(root),
+            capture_output=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    if proc.returncode != 0:
+        return None
+    raw = proc.stdout[:512_000]
+    if b"\x00" in raw:
+        return 0
+    return len(raw.decode("utf-8", errors="ignore").splitlines())
+
+
+def _count_lines_for_reviewed_file(
+    root: Path,
+    rel: str,
+    status: str,
+    *,
+    staged: bool,
+    target_tree_ref: str | None,
+) -> int | None:
+    if status == "deleted":
+        return 0
+    if staged:
+        return _count_git_object_lines(root, f":{rel}")
+    if target_tree_ref:
+        return _count_git_object_lines(root, f"{target_tree_ref}:{rel}")
+    full = root / rel
+    if not full.is_file() or full.is_symlink():
+        return None
+    return _count_lines(full)
+
+
+def _resolve_file_limits(profile: dict[str, Any] | None) -> tuple[int, int]:
+    existing, new, _ = _resolve_file_limits_with_diagnostics(profile)
+    return existing, new
+
+
+def _resolve_trusted_ref(root: Path, base: str | None, staged: bool, scope: str, auto_fallback: bool) -> str | None:
+    candidates: list[str] = []
+    if staged:
+        candidates.append("HEAD")
+    elif auto_fallback and scope.startswith("auto:"):
+        raw = scope.removeprefix("auto:")
+        left = raw.split("...", 1)[0] if "..." in raw else raw.split("..", 1)[0]
+        if left:
+            candidates.append(left)
+    elif base:
+        if "..." in base:
+            candidates.append(base.split("...", 1)[0] or "HEAD")
+        elif ".." in base:
+            candidates.append(base.split("..", 1)[0] or "HEAD")
+        else:
+            candidates.append(base)
+    else:
+        candidates.append("HEAD")
+
+    for ref in candidates:
+        rc, _, _ = _run_git(root, ["rev-parse", "--verify", "--quiet", ref])
+        if rc == 0:
+            return ref
+    return None
 
 
 def collect_review_context(
@@ -484,18 +835,25 @@ def collect_review_context(
     if diff_err or scope is None:
         return {"contract_version": CONTRACT_VERSION, "status": "ERROR", "error": diff_err or "无法读取 Git 改动"}
 
+    target_tree_ref = _resolve_target_tree_ref(staged, scope, range_args)
+    unknown_line_count_files: list[str] = []
     files: list[dict[str, Any]] = []
     for rel in sorted(parsed):
         info = parsed[rel]
-        full = root / rel
+        status = info.get("status", "modified")
+        total_lines = _count_lines_for_reviewed_file(
+            root, rel, status, staged=staged, target_tree_ref=target_tree_ref
+        )
+        if total_lines is None:
+            unknown_line_count_files.append(rel)
         entry: dict[str, Any] = {
             "path": rel,
-            "status": info.get("status", "modified"),
+            "status": status,
             "added": info["added"],
             "deleted": info["deleted"],
             "hunks": info["hunks"][:JSON_HUNK_LIMIT],
             "hunks_total": len(info["hunks"]),
-            "total_lines": _count_lines(full) if full.is_file() else 0,
+            "total_lines": total_lines,
         }
         if info.get("old_path"):
             entry["old_path"] = info["old_path"]
@@ -530,35 +888,51 @@ def collect_review_context(
         "files": files,
     }
 
-    profile = _load_dev_profile(root)
+    trusted_ref = _resolve_trusted_ref(root, base, staged, scope, auto_fallback)
+    profile, profile_trust, profile_conflicts, profile_meta = _load_dev_profile_with_meta(root, trusted_ref)
+    profile_diagnostics: list[str] = list(profile_meta.get("diagnostics", []))
+    invalid_do_not_edit: list[dict[str, str]] = list(profile_meta.get("invalid_do_not_edit", []))
+    if profile_trust == "trusted_base_ref" and any(f["path"] in DEV_PROFILE_FILES for f in files):
+        if "working_tree_profile_modified" not in profile_diagnostics:
+            profile_diagnostics.append("working_tree_profile_modified")
+
+    existing_limit, new_limit, fl_diags = _resolve_file_limits_with_diagnostics(profile)
+    for diag in fl_diags:
+        if diag not in profile_diagnostics:
+            profile_diagnostics.append(diag)
+
     report["dev_profile"] = profile
+    report["profile_trust"] = profile_trust
+    report["profile_conflicts"] = profile_conflicts
+    report["profile_diagnostics"] = profile_diagnostics
+    report["invalid_do_not_edit"] = invalid_do_not_edit
     do_not_edit_set: set[str] = set()
 
-    def touched(patterns: list[str]) -> list[str]:
+    def touched(patterns: list[str], *, case_sensitive: bool = True) -> list[str]:
         if not patterns:
             return []
         return [
             f["path"]
             for f in files
-            if _matches_any(f["path"], patterns) or (f.get("old_path") and _matches_any(f["old_path"], patterns))
+            if _matches_any(f["path"], patterns, case_sensitive=case_sensitive)
+            or (f.get("old_path") and _matches_any(f["old_path"], patterns, case_sensitive=case_sensitive))
         ]
 
     if profile:
-        report["high_risk_files"] = touched(profile.get("high_risk", []))
-        report["do_not_edit_files"] = touched(profile.get("do_not_edit", []))
+        report["high_risk_files"] = touched(profile.get("high_risk", []), case_sensitive=True)
+        report["do_not_edit_files"] = touched(profile.get("do_not_edit", []), case_sensitive=False)
         do_not_edit_set = set(report["do_not_edit_files"])
         if profile.get("heavy_build"):
-            report["heavy_build_files"] = touched(profile.get("heavy_build", []))
+            report["heavy_build_files"] = touched(profile.get("heavy_build", []), case_sensitive=True)
 
     verify_patterns = list(BUILTIN_VERIFICATION_PATTERNS)
     if profile and profile.get("formal_watch"):
         verify_patterns.extend(profile["formal_watch"])
-    report["verification_touched_files"] = touched(verify_patterns)
+    report["verification_touched_files"] = touched(verify_patterns, case_sensitive=True)
 
-    existing_limit, new_limit = _resolve_file_limits(profile)
     oversized_growth: list[dict[str, Any]] = []
     for f in files:
-        if f["status"] == "deleted" or f.get("binary") or f["path"] in do_not_edit_set:
+        if f["status"] == "deleted" or f.get("binary") or f["path"] in do_not_edit_set or f["total_lines"] is None:
             continue
         ext = Path(f["path"]).suffix.lower()
         if not ext or ext in DATA_OR_DOC_EXTS:
@@ -584,18 +958,20 @@ def collect_review_context(
                     "reason": "existing_file_growing",
                 }
             )
+    report["unknown_line_count_files"] = unknown_line_count_files
     report["file_line_limit"] = existing_limit
     report["oversized_growth_files"] = oversized_growth
     report["line_ending_flip_files"] = _detect_line_ending_flips(root, range_args, files)
 
     if allowed:
         report["allowed_patterns"] = allowed
-        report["out_of_scope_files"] = [
-            f["path"]
-            for f in files
-            if not _matches_any(f["path"], allowed)
-            and not (f.get("old_path") and _matches_any(f["old_path"], allowed))
-        ]
+        out_of_scope: list[str] = []
+        for f in files:
+            if not _matches_any(f["path"], allowed, case_sensitive=True):
+                out_of_scope.append(f["path"])
+            elif f.get("status") == "renamed" and f.get("old_path") and not _matches_any(f["old_path"], allowed, case_sensitive=True):
+                out_of_scope.append(f["path"])
+        report["out_of_scope_files"] = out_of_scope
     return report
 
 
@@ -630,7 +1006,15 @@ def _print_human(report: dict[str, Any]) -> None:
     if profile:
         quick = profile.get("quick_test")
         quick_note = f"，快测 `{quick[0]}`" if quick else ""
-        print(f"- 项目开发约定：`{profile['source']}`{quick_note}")
+        trust_note = f"（{report.get('profile_trust', 'none')}）"
+        print(f"- 项目开发约定：`{profile['source']}`{trust_note}{quick_note}")
+        if report.get("profile_conflicts"):
+            print(f"- [开发约定冲突] {', '.join(report['profile_conflicts'])}")
+        if report.get("invalid_do_not_edit"):
+            inv_desc = ", ".join(f"`{i['pattern'] or '<empty>'}`({i['reason']})" for i in report["invalid_do_not_edit"])
+            print(f"- [无效禁改规则] 存在不可判定 `do-not-edit` 规则（Git 侧将 Fail-Closed 阻断）：{inv_desc}")
+        if report.get("profile_diagnostics"):
+            print(f"- [配置诊断] {', '.join(report['profile_diagnostics'])}")
         if report.get("high_risk_files"):
             risky = report["high_risk_files"]
             print(f"- [高风险目录] {len(risky)} 个文件，按独立深审处理：{', '.join(f'`{p}`' for p in risky[:20])}")
@@ -694,8 +1078,9 @@ def _print_human(report: dict[str, Any]) -> None:
                 tag += " [疑似换行翻写]"
             if f["path"] in growth_paths:
                 tag += " [文件膨胀]"
+            lines_label = f"全文件 {f['total_lines']} 行" if f["total_lines"] is not None else "行数未知"
             print(
-                f"- `{f['path']}` (+{f['added']}/-{f['deleted']}，全文件 {f['total_lines']} 行，改动块：{hunks}){tag}"
+                f"- `{f['path']}` (+{f['added']}/-{f['deleted']}，{lines_label}，改动块：{hunks}){tag}"
             )
         if len(report["files"]) > 60:
             print(f"- ... 其余 {len(report['files']) - 60} 个文件见 `--json` 输出")
