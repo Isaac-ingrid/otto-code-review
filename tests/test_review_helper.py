@@ -341,6 +341,62 @@ class ReviewHelperTest(unittest.TestCase):
             self.assertEqual(by_path_commit["big_staged.py"]["total_lines"], 450)
             self.assertTrue(any(x["path"] == "big_staged.py" and x["reason"] == "new_file_over_limit" for x in commit_rep["oversized_growth_files"]))
 
+    def test_invalid_range_errors_streaming_large_file_lines_and_oversized_profile_incomplete(self) -> None:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            root = Path(tmp)
+            _init_repo(root)
+            (root / "AGENTS.md").write_text("## otto-dev\n- file-limit: 50\n", encoding="utf-8")
+            (root / "init.py").write_text("x = 1\n", encoding="utf-8")
+            _git(root, "add", ".")
+            _git(root, "commit", "-m", "init")
+
+            # 1. Invalid two-dot range MUST return status=ERROR, not silent zero-change OK
+            bad_rep = review_helper.collect_review_context(root, base="__missing_left__..__missing_right__")
+            self.assertEqual(bad_rep["status"], "ERROR")
+            self.assertIn("Git diff", bad_rep["error"])
+
+            # 2. Large file (100 lines x 20,000 bytes = ~2 MB) must report exact 100 lines (not 512KB prefix 26)
+            wide_line = "a" * 19_990
+            wide_body = "\n".join(f"L{i:03d} = '{wide_line}'" for i in range(100)) + "\n"
+            (root / "wide.py").write_text(wide_body, encoding="utf-8")
+            wt_rep = review_helper.collect_review_context(root)
+            wt_by_path = {f["path"]: f for f in wt_rep["files"]}
+            self.assertEqual(wt_by_path["wide.py"]["total_lines"], 100)
+            self.assertTrue(any(x["path"] == "wide.py" and x["reason"] == "new_file_over_limit" for x in wt_rep["oversized_growth_files"]))
+
+            _git(root, "add", "wide.py")
+            staged_rep = review_helper.collect_review_context(root, staged=True)
+            st_by_path = {f["path"]: f for f in staged_rep["files"]}
+            self.assertEqual(st_by_path["wide.py"]["total_lines"], 100)
+            self.assertTrue(any(x["path"] == "wide.py" and x["reason"] == "new_file_over_limit" for x in staged_rep["oversized_growth_files"]))
+
+            _git(root, "commit", "-m", "add wide file")
+            commit_rep = review_helper.collect_review_context(root, base="HEAD~1..HEAD")
+            cm_by_path = {f["path"]: f for f in commit_rep["files"]}
+            self.assertEqual(cm_by_path["wide.py"]["total_lines"], 100)
+            self.assertTrue(any(x["path"] == "wide.py" and x["reason"] == "new_file_over_limit" for x in commit_rep["oversized_growth_files"]))
+
+        # 3. Oversized trusted AGENTS.md (>200KB) marks trusted_base_ref_incomplete and never falls back to working tree
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp2:
+            root2 = Path(tmp2)
+            _init_repo(root2)
+            padding = "# filler line for review profile cap test\n" * 6000
+            (root2 / "AGENTS.md").write_text(
+                "## otto-dev\n" + padding + "- do-not-edit: `locked/**`\n",
+                encoding="utf-8",
+            )
+            (root2 / "app.py").write_text("v = 1\n", encoding="utf-8")
+            _git(root2, "add", ".")
+            _git(root2, "commit", "-m", "oversized profile")
+
+            (root2 / "AGENTS.md").write_text("## otto-dev\n- quick-test: `echo relaxed`\n", encoding="utf-8")
+            (root2 / "app.py").write_text("v = 2\n", encoding="utf-8")
+            rep2 = review_helper.collect_review_context(root2)
+            self.assertEqual(rep2["profile_trust"], "trusted_base_ref_incomplete")
+            self.assertIsNone(rep2["dev_profile"])
+            self.assertTrue(any(d.startswith("profile_oversized:") for d in rep2["profile_diagnostics"]))
+            self.assertIn("working_tree_profile_modified", rep2["profile_diagnostics"])
+
 
 if __name__ == "__main__":
     unittest.main()

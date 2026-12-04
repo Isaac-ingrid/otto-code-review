@@ -116,23 +116,33 @@ def validate_do_not_edit_pattern(pattern: str) -> str | None:
     norm_rel = LEADING_DOTSLASH_RE.sub("", norm_slashes)
     if not norm_rel or norm_rel == ".":
         return "empty_pattern"
-    i = 0
-    n = len(norm_rel)
-    while i < n:
-        if norm_rel[i] == "[":
-            close = norm_rel.find("]", i + 1)
-            if close == -1:
-                return "unclosed_bracket"
-            i = close + 1
-        else:
-            i += 1
+    for seg in norm_rel.split("/"):
+        i = 0
+        n = len(seg)
+        while i < n:
+            if seg[i] == "[":
+                j = i + 1
+                if j < n and seg[j] in {"!", "^"}:
+                    j += 1
+                if j < n and seg[j] == "]":
+                    j += 1
+                close = seg.find("]", j)
+                if close == -1:
+                    return "unclosed_bracket"
+                i = close + 1
+            else:
+                i += 1
     return None
 
 
-def _extract_profile_tokens(raw_rhs: str, key: str) -> list[str]:
+MAX_PROFILE_BYTES = 200_000
+
+
+def _extract_profile_tokens_with_errors(raw_rhs: str, key: str) -> tuple[list[str], list[dict[str, str]]]:
     rhs = raw_rhs.strip()
     if not rhs:
-        return []
+        return [], []
+    syntax_errors: list[dict[str, str]] = []
     if key in DEV_PROFILE_GLOB_KEYS:
         pieces: list[str] = []
         buf: list[str] = []
@@ -153,22 +163,47 @@ def _extract_profile_tokens(raw_rhs: str, key: str) -> list[str]:
             if not piece:
                 out.append("")
                 continue
-            if "`" in piece:
-                spans = DEV_PROFILE_CODE_RE.findall(piece)
-                if spans and piece.startswith("`") and piece.endswith("`"):
-                    out.extend(s.strip() for s in spans)
+            if "`" not in piece:
+                out.append(piece)
+                continue
+            pos = 0
+            n = len(piece)
+            while pos < n:
+                if piece[pos].isspace():
+                    pos += 1
                     continue
-                if spans:
-                    out.extend(s.strip() for s in spans)
-                    continue
-            out.append(piece)
-        return out
+                if piece[pos] == "`":
+                    close = piece.find("`", pos + 1)
+                    if close == -1:
+                        syntax_errors.append({"pattern": piece[pos:], "reason": "unclosed_backtick"})
+                        break
+                    out.append(piece[pos + 1 : close].strip())
+                    pos = close + 1
+                else:
+                    next_bt = piece.find("`", pos)
+                    if next_bt == -1:
+                        bare = piece[pos:].strip()
+                        if bare:
+                            syntax_errors.append({"pattern": bare, "reason": "unconsumed_bare_text"})
+                        break
+                    bare = piece[pos:next_bt].strip()
+                    if bare:
+                        syntax_errors.append({"pattern": bare, "reason": "unconsumed_bare_text"})
+                    pos = next_bt
+        return out, syntax_errors
 
     if "`" in rhs:
+        if rhs.count("`") % 2 != 0:
+            return [], [{"pattern": rhs, "reason": "unclosed_backtick"}]
         spans = DEV_PROFILE_CODE_RE.findall(rhs)
         if spans:
-            return [s.strip() for s in spans]
-    return [rhs]
+            return [s.strip() for s in spans], []
+    return [rhs], []
+
+
+def _extract_profile_tokens(raw_rhs: str, key: str) -> list[str]:
+    tokens, _ = _extract_profile_tokens_with_errors(raw_rhs, key)
+    return tokens
 
 
 def _parse_dev_profile_detailed(text: str, source_name: str) -> tuple[dict[str, Any] | None, dict[str, Any]]:
@@ -231,10 +266,10 @@ def _parse_dev_profile_detailed(text: str, source_name: str) -> tuple[dict[str, 
             if raw_label:
                 diagnostics.append(f"unknown_profile_key:{raw_label}")
             continue
-        tokens = _extract_profile_tokens(item.group(2), key)
+        tokens, syntax_errors = _extract_profile_tokens_with_errors(item.group(2), key)
 
         if key == "do_not_edit":
-            if not tokens:
+            if not tokens and not syntax_errors:
                 invalid_do_not_edit.append({"pattern": "", "reason": "empty_pattern"})
                 diagnostics.append("invalid_do_not_edit:empty_pattern")
                 continue
@@ -246,10 +281,15 @@ def _parse_dev_profile_detailed(text: str, source_name: str) -> tuple[dict[str, 
                     diagnostics.append(diag)
                 else:
                     values.setdefault(key, []).append(pat)
+            for serr in syntax_errors:
+                invalid_do_not_edit.append(serr)
+                diagnostics.append(f"invalid_do_not_edit:{serr['reason']}:{serr['pattern']}")
             continue
 
+        for serr in syntax_errors:
+            diagnostics.append(f"profile_syntax_error:{key}:{serr['reason']}:{serr['pattern']}")
         non_empty = [tok for tok in tokens if tok]
-        if not tokens or any(not tok for tok in tokens):
+        if (not tokens and not syntax_errors) or any(not tok for tok in tokens):
             if key == "file_limit":
                 diagnostics.append("invalid_file_limit:")
             else:
@@ -267,7 +307,7 @@ def _parse_dev_profile_detailed(text: str, source_name: str) -> tuple[dict[str, 
     }
 
 
-def _read_file_from_ref(root: Path, ref: str, rel_path: str) -> str | None:
+def _read_profile_from_ref(root: Path, ref: str, rel_path: str) -> tuple[str | None, str]:
     try:
         proc = subprocess.run(
             ["git", "show", f"{ref}:{rel_path}"],
@@ -276,10 +316,38 @@ def _read_file_from_ref(root: Path, ref: str, rel_path: str) -> str | None:
             check=False,
         )
     except OSError:
-        return None
+        return None, "read_error"
     if proc.returncode != 0:
-        return None
-    return proc.stdout[:200_000].decode("utf-8", errors="replace")
+        err_text = (proc.stderr or b"").decode("utf-8", errors="replace").lower()
+        if (
+            not err_text.strip()
+            or "does not exist" in err_text
+            or "exists on disk, but not in" in err_text
+            or "not in '" in err_text
+        ):
+            return None, "missing"
+        return None, "read_error"
+    if len(proc.stdout) > MAX_PROFILE_BYTES:
+        return None, "oversized"
+    return proc.stdout.decode("utf-8", errors="replace"), "ok"
+
+
+def _read_profile_from_worktree(path: Path) -> tuple[str | None, str]:
+    if not path.exists() or path.is_symlink() or not path.is_file():
+        return None, "missing"
+    try:
+        with path.open("rb") as fh:
+            raw = fh.read(MAX_PROFILE_BYTES + 1)
+    except OSError:
+        return None, "read_error"
+    if len(raw) > MAX_PROFILE_BYTES:
+        return None, "oversized"
+    return raw.decode("utf-8", errors="replace"), "ok"
+
+
+def _read_file_from_ref(root: Path, ref: str, rel_path: str) -> str | None:
+    text, status = _read_profile_from_ref(root, ref, rel_path)
+    return text if status == "ok" else None
 
 
 def _load_dev_profile_with_meta(
@@ -289,37 +357,45 @@ def _load_dev_profile_with_meta(
     """读取 AGENTS.md / CLAUDE.md 中的 otto-dev 约定；优先读取可信基线并 Fail-Closed 合并 glob。"""
     trust = "none"
     found_profiles: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
+    load_errors: list[str] = []
 
     if trusted_ref:
         for name in DEV_PROFILE_FILES:
-            text = _read_file_from_ref(root, trusted_ref, name)
-            if text is not None:
+            text, status = _read_profile_from_ref(root, trusted_ref, name)
+            if status in {"oversized", "read_error"}:
+                load_errors.append(f"profile_{status}:{trusted_ref}:{name}")
+            elif text is not None:
                 parsed, meta = _parse_dev_profile_detailed(text, f"{trusted_ref}:{name}")
                 if parsed:
                     found_profiles.append((name, parsed, meta))
-        if found_profiles:
+        if load_errors:
+            trust = "trusted_base_ref_incomplete"
+        elif found_profiles:
             trust = "trusted_base_ref"
 
-    if not found_profiles:
+    if not found_profiles and not load_errors:
         for name in DEV_PROFILE_FILES:
-            path = root / name
-            if not path.is_file() or path.is_symlink():
-                continue
-            try:
-                text = path.read_bytes()[:200_000].decode("utf-8", errors="replace")
-            except OSError:
-                continue
-            parsed, meta = _parse_dev_profile_detailed(text, name)
-            if parsed:
-                found_profiles.append((name, parsed, meta))
-        if found_profiles:
+            text, status = _read_profile_from_worktree(root / name)
+            if status in {"oversized", "read_error"}:
+                load_errors.append(f"profile_{status}:{name}")
+            elif text is not None:
+                parsed, meta = _parse_dev_profile_detailed(text, name)
+                if parsed:
+                    found_profiles.append((name, parsed, meta))
+        if load_errors:
+            trust = "untrusted_working_tree_incomplete"
+        elif found_profiles:
             trust = "untrusted_working_tree"
 
-    if not found_profiles:
-        return None, trust, [], {"diagnostics": [], "invalid_do_not_edit": []}
-
-    diagnostics: list[str] = []
+    diagnostics: list[str] = list(load_errors)
     invalid_do_not_edit: list[dict[str, str]] = []
+    if not found_profiles:
+        return None, trust, [], {
+            "diagnostics": diagnostics,
+            "invalid_do_not_edit": invalid_do_not_edit,
+            "load_errors": load_errors,
+        }
+
     for _, _, meta in found_profiles:
         for diag in meta.get("diagnostics", []):
             if diag not in diagnostics:
@@ -332,6 +408,7 @@ def _load_dev_profile_with_meta(
         return found_profiles[0][1], trust, [], {
             "diagnostics": diagnostics,
             "invalid_do_not_edit": invalid_do_not_edit,
+            "load_errors": load_errors,
         }
 
     conflicts: list[str] = []
@@ -359,6 +436,7 @@ def _load_dev_profile_with_meta(
     return merged, trust, conflicts, {
         "diagnostics": diagnostics,
         "invalid_do_not_edit": invalid_do_not_edit,
+        "load_errors": load_errors,
     }
 
 
@@ -473,11 +551,43 @@ def _run_git(root: Path, args: list[str]) -> tuple[int, str, str]:
         return 1, "", str(exc)
 
 
-def _count_lines(path: Path) -> int:
+def _count_stream_lines(read_chunk: Any) -> tuple[int, bool]:
+    """流式统计文本行数，遇到 NUL 字节按二进制提前返回，兼容 LF / CRLF / CR 跨块边界。"""
+    count = 0
+    has_any = False
+    prev_cr = False
+    ended_with_eol = False
+    while True:
+        chunk = read_chunk(65_536)
+        if not chunk:
+            break
+        if b"\x00" in chunk:
+            return 0, True
+        has_any = True
+        start = 1 if (prev_cr and chunk[:1] == b"\n") else 0
+        view = chunk[start:] if start else chunk
+        if view:
+            rn = view.count(b"\r\n")
+            n_cnt = view.count(b"\n")
+            r_cnt = view.count(b"\r")
+            count += n_cnt + r_cnt - rn
+            prev_cr = view[-1:] == b"\r"
+            ended_with_eol = view[-1:] in (b"\n", b"\r")
+        else:
+            prev_cr = False
+            ended_with_eol = True
+    if has_any and not ended_with_eol:
+        count += 1
+    return count, False
+
+
+def _count_lines(path: Path) -> int | None:
     try:
-        return len(path.read_bytes()[:512_000].decode("utf-8", errors="ignore").splitlines())
+        with path.open("rb") as fh:
+            count, _ = _count_stream_lines(fh.read)
+            return count
     except OSError:
-        return 0
+        return None
 
 
 def _unquote_git_path(raw: str) -> str:
@@ -572,10 +682,16 @@ def _parse_name_status_z(out: str) -> dict[str, dict[str, Any]]:
     return statuses
 
 
-def _collect_diff(root: Path, range_args: list[str]) -> dict[str, dict[str, Any]]:
-    _, numstat_out, _ = _run_git(root, ["diff", *DIFF_COMMON, "--numstat", "-z", *range_args])
-    _, status_out, _ = _run_git(root, ["diff", *DIFF_COMMON, "--name-status", "-z", *range_args])
-    _, patch_out, _ = _run_git(root, ["diff", *DIFF_COMMON, *PATCH_PREFIX, "--unified=0", *range_args])
+def _collect_diff(root: Path, range_args: list[str]) -> tuple[dict[str, dict[str, Any]], str | None]:
+    rc_num, numstat_out, num_err = _run_git(root, ["diff", *DIFF_COMMON, "--numstat", "-z", *range_args])
+    if rc_num != 0:
+        return {}, f"Git diff (--numstat) 失败：{num_err.strip() or f'exit {rc_num}'}"
+    rc_st, status_out, st_err = _run_git(root, ["diff", *DIFF_COMMON, "--name-status", "-z", *range_args])
+    if rc_st != 0:
+        return {}, f"Git diff (--name-status) 失败：{st_err.strip() or f'exit {rc_st}'}"
+    rc_p, patch_out, p_err = _run_git(root, ["diff", *DIFF_COMMON, *PATCH_PREFIX, "--unified=0", *range_args])
+    if rc_p != 0:
+        return {}, f"Git diff (patch) 失败：{p_err.strip() or f'exit {rc_p}'}"
 
     stats = _parse_numstat_z(numstat_out)
     statuses = _parse_name_status_z(status_out)
@@ -587,7 +703,7 @@ def _collect_diff(root: Path, range_args: list[str]) -> dict[str, dict[str, Any]
         info.update(stats.get(path, {}))
         info.update(statuses.get(path, {"status": "modified"}))
         files[path] = info
-    return files
+    return files, None
 
 
 def _resolve_diff(
@@ -629,14 +745,20 @@ def _resolve_diff(
         scope = "working-tree"
         collect_untracked = include_untracked
 
-    parsed = _collect_diff(root, range_args)
+    parsed, diff_err = _collect_diff(root, range_args)
+    if diff_err:
+        return None, [], {}, diff_err, False
 
     if collect_untracked:
-        _, untracked_out, _ = _run_git(root, ["ls-files", "-z", "--others", "--exclude-standard"])
+        rc_untracked, untracked_out, untracked_err = _run_git(
+            root, ["ls-files", "-z", "--others", "--exclude-standard"]
+        )
+        if rc_untracked != 0:
+            return None, [], {}, f"Git ls-files 失败：{untracked_err.strip() or f'exit {rc_untracked}'}", False
         for rel in (p for p in untracked_out.split("\0") if p):
             full = root / rel
             if full.is_file() and not full.is_symlink():
-                n = _count_lines(full)
+                n = _count_lines(full) or 0
                 parsed.setdefault(
                     rel,
                     {
@@ -655,13 +777,17 @@ def _resolve_diff(
                 rc_cnt, cnt_out, _ = _run_git(root, ["rev-list", "--count", f"{main_name}..HEAD"])
                 if rc_cnt == 0 and int(cnt_out.strip() or "0") > 0:
                     range_args = [f"{main_name}...HEAD"]
-                    parsed = _collect_diff(root, range_args)
+                    parsed, fb_err = _collect_diff(root, range_args)
+                    if fb_err:
+                        return None, [], {}, fb_err, False
                     scope = f"auto:{main_name}...HEAD"
                     auto_fallback = bool(parsed)
                     break
         if not parsed and _run_git(root, ["rev-parse", "--verify", "--quiet", "HEAD~1"])[0] == 0:
             range_args = ["HEAD~1..HEAD"]
-            parsed = _collect_diff(root, range_args)
+            parsed, fb_err = _collect_diff(root, range_args)
+            if fb_err:
+                return None, [], {}, fb_err, False
             if parsed:
                 scope = "auto:HEAD~1..HEAD"
                 auto_fallback = True
@@ -742,20 +868,36 @@ def _resolve_target_tree_ref(staged: bool, scope: str, range_args: list[str]) ->
 
 def _count_git_object_lines(root: Path, obj_spec: str) -> int | None:
     try:
-        proc = subprocess.run(
+        proc = subprocess.Popen(
             ["git", "-c", "core.quotePath=false", "cat-file", "-p", obj_spec],
             cwd=str(root),
-            capture_output=True,
-            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
         )
     except OSError:
         return None
-    if proc.returncode != 0:
+    assert proc.stdout is not None and proc.stderr is not None
+    try:
+        count, is_binary = _count_stream_lines(proc.stdout.read)
+        if is_binary:
+            proc.stdout.close()
+            proc.stderr.close()
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+            return 0
+        proc.stdout.close()
+        proc.stderr.read()
+        proc.stderr.close()
+        rc = proc.wait()
+        return count if rc == 0 else None
+    except OSError:
+        proc.kill()
+        proc.wait()
         return None
-    raw = proc.stdout[:512_000]
-    if b"\x00" in raw:
-        return 0
-    return len(raw.decode("utf-8", errors="ignore").splitlines())
 
 
 def _count_lines_for_reviewed_file(
@@ -892,7 +1034,9 @@ def collect_review_context(
     profile, profile_trust, profile_conflicts, profile_meta = _load_dev_profile_with_meta(root, trusted_ref)
     profile_diagnostics: list[str] = list(profile_meta.get("diagnostics", []))
     invalid_do_not_edit: list[dict[str, str]] = list(profile_meta.get("invalid_do_not_edit", []))
-    if profile_trust == "trusted_base_ref" and any(f["path"] in DEV_PROFILE_FILES for f in files):
+    if profile_trust in {"trusted_base_ref", "trusted_base_ref_incomplete"} and any(
+        f["path"] in DEV_PROFILE_FILES for f in files
+    ):
         if "working_tree_profile_modified" not in profile_diagnostics:
             profile_diagnostics.append("working_tree_profile_modified")
 
@@ -1028,7 +1172,12 @@ def _print_human(report: dict[str, Any]) -> None:
             else:
                 print("- [重构建] 未改到重构建触发目录，可复用既有重型构建产物")
     else:
-        print("- 未找到项目开发约定（AGENTS.md/CLAUDE.md 中标题含 otto-dev 或 oil-dev 的小节），高风险范围按 Skill 默认清单判断")
+        trust = report.get("profile_trust", "none")
+        if trust in {"trusted_base_ref_incomplete", "untrusted_working_tree_incomplete"}:
+            diags = ", ".join(report.get("profile_diagnostics") or [])
+            print(f"- [开发约定不完整] Profile 读取超限或异常（{trust}）：{diags}")
+        else:
+            print("- 未找到项目开发约定（AGENTS.md/CLAUDE.md 中标题含 otto-dev 或 oil-dev 的小节），高风险范围按 Skill 默认清单判断")
 
     if report.get("verification_touched_files"):
         vt = report["verification_touched_files"]
