@@ -391,11 +391,22 @@ class ReviewHelperTest(unittest.TestCase):
 
             (root2 / "AGENTS.md").write_text("## otto-dev\n- quick-test: `echo relaxed`\n", encoding="utf-8")
             (root2 / "app.py").write_text("v = 2\n", encoding="utf-8")
-            rep2 = review_helper.collect_review_context(root2)
+            with mock.patch.object(
+                review_helper, "_read_bounded_git_blob", wraps=review_helper._read_bounded_git_blob
+            ) as blob_spy:
+                rep2 = review_helper.collect_review_context(root2)
+                self.assertEqual(blob_spy.call_count, 0)
             self.assertEqual(rep2["profile_trust"], "trusted_base_ref_incomplete")
             self.assertIsNone(rep2["dev_profile"])
             self.assertTrue(any(d.startswith("profile_oversized:") for d in rep2["profile_diagnostics"]))
             self.assertIn("working_tree_profile_modified", rep2["profile_diagnostics"])
+
+            # Defense-in-depth: directly verify _read_bounded_git_blob enforces cap at max_bytes + 1
+            rc_oid, oid_out, _ = review_helper._run_git(root2, ["rev-parse", "HEAD:AGENTS.md"])
+            self.assertEqual(rc_oid, 0)
+            text_capped, status_capped = review_helper._read_bounded_git_blob(root2, oid_out.strip(), max_bytes=64)
+            self.assertIsNone(text_capped)
+            self.assertEqual(status_capped, "oversized")
 
 
 if __name__ == "__main__":
