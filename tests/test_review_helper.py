@@ -350,10 +350,17 @@ class ReviewHelperTest(unittest.TestCase):
             _git(root, "add", ".")
             _git(root, "commit", "-m", "init")
 
-            # 1. Invalid two-dot range MUST return status=ERROR, not silent zero-change OK
-            bad_rep = review_helper.collect_review_context(root, base="__missing_left__..__missing_right__")
-            self.assertEqual(bad_rep["status"], "ERROR")
-            self.assertIn("Git diff", bad_rep["error"])
+            # 1. Invalid two-dot range & option-like --base MUST return ERROR without invoking git diff
+            with mock.patch.object(review_helper, "_collect_diff", wraps=review_helper._collect_diff) as diff_spy:
+                bad_rep = review_helper.collect_review_context(root, base="__missing_left__..__missing_right__")
+                self.assertEqual(bad_rep["status"], "ERROR")
+                opt_rep = review_helper.collect_review_context(root, base="--output=review..txt")
+                self.assertEqual(opt_rep["status"], "ERROR")
+                opt_right_rep = review_helper.collect_review_context(root, base="HEAD..--output=evil.txt")
+                self.assertEqual(opt_right_rep["status"], "ERROR")
+                self.assertEqual(diff_spy.call_count, 0)
+            self.assertFalse((root / "review..txt").exists())
+            self.assertFalse((root / "evil.txt").exists())
 
             # 2. Large file (100 lines x 20,000 bytes = ~2 MB) must report exact 100 lines (not 512KB prefix 26)
             wide_line = "a" * 19_990

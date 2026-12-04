@@ -738,13 +738,13 @@ def _parse_name_status_z(out: str) -> dict[str, dict[str, Any]]:
 
 
 def _collect_diff(root: Path, range_args: list[str]) -> tuple[dict[str, dict[str, Any]], str | None]:
-    rc_num, numstat_out, num_err = _run_git(root, ["diff", *DIFF_COMMON, "--numstat", "-z", *range_args])
+    rc_num, numstat_out, num_err = _run_git(root, ["diff", *DIFF_COMMON, "--numstat", "-z", *range_args, "--"])
     if rc_num != 0:
         return {}, f"Git diff (--numstat) 失败：{num_err.strip() or f'exit {rc_num}'}"
-    rc_st, status_out, st_err = _run_git(root, ["diff", *DIFF_COMMON, "--name-status", "-z", *range_args])
+    rc_st, status_out, st_err = _run_git(root, ["diff", *DIFF_COMMON, "--name-status", "-z", *range_args, "--"])
     if rc_st != 0:
         return {}, f"Git diff (--name-status) 失败：{st_err.strip() or f'exit {rc_st}'}"
-    rc_p, patch_out, p_err = _run_git(root, ["diff", *DIFF_COMMON, *PATCH_PREFIX, "--unified=0", *range_args])
+    rc_p, patch_out, p_err = _run_git(root, ["diff", *DIFF_COMMON, *PATCH_PREFIX, "--unified=0", *range_args, "--"])
     if rc_p != 0:
         return {}, f"Git diff (patch) 失败：{p_err.strip() or f'exit {rc_p}'}"
 
@@ -761,6 +761,19 @@ def _collect_diff(root: Path, range_args: list[str]) -> tuple[dict[str, dict[str
     return files, None
 
 
+def _resolve_commit_oid(root: Path, ref: str) -> str | None:
+    """Validate ref cannot be interpreted as a Git option and resolve to a full commit OID."""
+    if not ref or ref.startswith("-") or any(ch.isspace() or ch == "\x00" for ch in ref):
+        return None
+    rc, out, _ = _run_git(root, ["rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"])
+    if rc != 0:
+        return None
+    oid = out.strip()
+    if len(oid) < 40 or not all(c in "0123456789abcdefABCDEF" for c in oid):
+        return None
+    return oid
+
+
 def _resolve_diff(
     root: Path,
     base: str | None,
@@ -772,27 +785,42 @@ def _resolve_diff(
     if staged:
         range_args = ["--cached"]
         scope = "staged"
-    elif base:
+    elif base is not None:
+        if not base.strip() or base.startswith("-"):
+            return None, [], {}, f"非法的基准分支或范围参数（禁止以 '-' 开头）：{base}", False
         if ".." in base:
-            range_args = [base]
+            sep = "..." if "..." in base else ".."
+            left_raw, right_raw = base.split(sep, 1)
+            if ".." in left_raw or ".." in right_raw or (not left_raw and not right_raw):
+                return None, [], {}, f"指定的基准范围语法无效：{base}", False
+            if left_raw.startswith("-") or right_raw.startswith("-"):
+                return None, [], {}, f"非法的基准范围端点（禁止以 '-' 开头）：{base}", False
+            left_oid = _resolve_commit_oid(root, left_raw or "HEAD")
+            right_oid = _resolve_commit_oid(root, right_raw or "HEAD")
+            if not left_oid or not right_oid:
+                return None, [], {}, f"指定的基准范围无效或提交不存在：{base}", False
+            range_args = [f"{left_oid}{sep}{right_oid}"]
             scope = base
         else:
-            rc_check, _, _ = _run_git(root, ["rev-parse", "--verify", "--quiet", base])
-            if rc_check != 0:
+            base_oid = _resolve_commit_oid(root, base)
+            if not base_oid:
                 return None, [], {}, f"指定的基准分支或提交不存在：{base}", False
+            head_oid = _resolve_commit_oid(root, "HEAD")
+            if not head_oid:
+                return None, [], {}, "当前仓库缺少可解析的 HEAD 提交", False
             if base.startswith(("HEAD~", "HEAD^")):
-                range_args = [f"{base}..HEAD"]
+                range_args = [f"{base_oid}..{head_oid}"]
                 scope = f"{base}..HEAD"
             else:
                 _, cur_branch, _ = _run_git(root, ["rev-parse", "--abbrev-ref", "HEAD"])
-                rc_mb, mb_out, _ = _run_git(root, ["merge-base", base, "HEAD"])
+                rc_mb, mb_out, _ = _run_git(root, ["merge-base", base_oid, head_oid])
                 merge_base = mb_out.strip() if rc_mb == 0 else ""
                 if cur_branch.strip() != base and merge_base:
                     range_args = [merge_base]
                     scope = f"{base}..working-tree"
                     collect_untracked = include_untracked
                 else:
-                    range_args = [f"{base}...HEAD"]
+                    range_args = [f"{base_oid}...{head_oid}"]
                     scope = f"{base}...HEAD"
     else:
         rc_head, _, _ = _run_git(root, ["rev-parse", "--verify", "--quiet", "HEAD"])
@@ -1000,8 +1028,7 @@ def _resolve_trusted_ref(root: Path, base: str | None, staged: bool, scope: str,
         candidates.append("HEAD")
 
     for ref in candidates:
-        rc, _, _ = _run_git(root, ["rev-parse", "--verify", "--quiet", ref])
-        if rc == 0:
+        if _resolve_commit_oid(root, ref):
             return ref
     return None
 
