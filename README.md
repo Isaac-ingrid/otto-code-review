@@ -29,7 +29,7 @@ Asking an agent to "review my changes" usually breaks at both ends: tiny copy ed
   <tr>
     <td width="50%" valign="top">
       <strong>1. Deterministic Pre-Flight Helper</strong><br>
-      <code>scripts/review_helper.py</code> (Python 3.10+ stdlib only) reports exact hunks, renames/deletes, <code>--allow</code> scope drift, file bloat, CRLF flips, and repo verification assets.
+      <code>scripts/review_helper.py</code> (Python 3.10+ stdlib only) reports exact hunks, renames/deletes, <code>--allow</code> scope drift, streaming full-file bloat, CRLF flips, trusted <code>otto-dev</code> Profile v1 rules, and repo verification assets.
     </td>
     <td width="50%" valign="top">
       <strong>2. Risk-Tiered Isolation</strong><br>
@@ -141,7 +141,7 @@ Run the bundled regression suite:
 python -m unittest discover -s .agents/skills/otto-code-review/tests -v
 ```
 
-**Done when:** all 7 tests pass (`OK`).
+**Done when:** all regression tests pass (`OK`), covering shared `otto-dev` Profile v1 fixtures, trusted baseline overflow handling, streaming full-file line counts, and option-safe `--base` validation.
 
 > [!TIP]
 > Add a `## Dev Conventions (otto-dev)` section in your repo's `AGENTS.md` (expand the optional block below) so `review_helper.py` flags your high-risk, do-not-edit, and formal-watch paths automatically.
@@ -175,7 +175,8 @@ For path-scoped `ocr` rules, place `.opencodereview/rule.json` at the repo root 
 
 - **Read-only by default:** Never modifies code, tests, or docs unless you explicitly request fixes.
 - **No extra credentials & local-first data:** `review_helper.py` runs offline locally and sends zero code outside your active coding-agent session. External network calls happen only if you explicitly invoke optional `ocr` Native mode (sends diffs to your own configured LLM provider) or GitHub PR mode (`gh` CLI).
-- **Platform & host compatibility:** `review_helper.py` and all 7 tests are verified on Windows (Python 3.10+); macOS and Linux have no platform-specific assumptions in code and are pending live hardware verification. Hosts without subagents degrade to an explicit read-only pass in the current session and label context as unisolated.
+- **Fail-closed input & profile guards:** Rejects option-like `--base` arguments and resolves range endpoints to commit OIDs before invoking `git diff`, checks Git blob metadata size before bounded `otto-dev` profile reads, and marks oversized or unreadable trusted profiles `trusted_base_ref_incomplete` without falling back to the working tree.
+- **Platform & host compatibility:** `review_helper.py` and the full regression suite are verified on Windows (Python 3.10+); macOS and Linux have no platform-specific assumptions in code and are pending live hardware verification. Hosts without subagents degrade to an explicit read-only pass in the current session and label context as unisolated.
 - **Scope & companion skill:** Evaluates written diffs and tests, not unstarted specs; detects `formal/*.tla` and `verify-*` assets and escalates gaps—use [otto-formal-verify](https://github.com/Isaac-ingrid/otto-formal-verify) to design Sweep Grids, Bounded TLA+ models, or isolated verification harnesses.
 
 ## Repository Layout
@@ -193,7 +194,9 @@ otto-code-review/
 ├── scripts/
 │   └── review_helper.py             # Zero-dep Git diff, scope, bloat, CRLF & asset collector
 └── tests/
-    └── test_review_helper.py        # 7 automated regression tests
+    ├── fixtures/
+    │   └── profile-fixtures.json    # Shared otto-dev Profile v1 behavioral fixtures
+    └── test_review_helper.py        # Automated regression tests
 ```
 
 ## License

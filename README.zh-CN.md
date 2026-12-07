@@ -29,7 +29,7 @@
   <tr>
     <td width="50%" valign="top">
       <strong>1. 零依赖前置体检脚本</strong><br>
-      <code>scripts/review_helper.py</code>（Python 3.10+ 标准库）自动采集行号区间、删除重命名、<code>--allow</code> 越界、大文件膨胀、CRLF 翻写与项目验证资产。
+      <code>scripts/review_helper.py</code>（Python 3.10+ 标准库）自动采集行号区间、删除重命名、<code>--allow</code> 越界、流式全文件膨胀、CRLF 翻写、可信 <code>otto-dev</code> Profile v1 规则与项目验证资产。
     </td>
     <td width="50%" valign="top">
       <strong>2. 按风险分档隔离审阅</strong><br>
@@ -141,7 +141,7 @@ python .agents/skills/otto-code-review/scripts/review_helper.py --workspace .
 python -m unittest discover -s .agents/skills/otto-code-review/tests -v
 ```
 
-**完成判定**：7 项单元测试全部通过（`OK`）。
+**完成判定**：全部回归单元测试通过（`OK`），覆盖共享 `otto-dev` Profile v1 夹具、超限可信 Profile 处理、流式全文件行数统计与 `--base` 选项安全校验。
 
 > [!TIP]
 > 在目标仓库 `AGENTS.md` 中加入 `## 开发约定（otto-dev）` 小节（展开下方折叠块查看格式），`review_helper.py` 即可自动识别项目专属的高风险目录、禁改目录与形式化触发路径。
@@ -175,7 +175,8 @@ python -m unittest discover -s .agents/skills/otto-code-review/tests -v
 
 - **默认只读**：除非用户明确要求“review and fix”，绝不修改业务源码、测试断言或规范文档。
 - **无需额外密钥，默认纯本地运行**：`review_helper.py` 在本地离线执行，除当前编程 Agent 会话本身外不向外部发送代码；仅当你主动启用可选 `ocr` Native 模式（发送到你自配的模型提供商）或 GitHub PR 模式（通过本地 `gh` CLI）时才会发生外部请求。
-- **平台与宿主兼容**：脚本与 7 项单测已在 Windows（Python 3.10+）实机通过，macOS/Linux 代码层面无平台假设、待实机验证；宿主不支持启动只读子 Agent 时，自动降级为当前会话独立只读复核并在报告中标注未隔离上下文。
+- **输入与可信 Profile 防护**：在调用 `git diff` 前拒绝 `-` 开头的 `--base` 选项参数并将范围端点解析为 commit OID；读取可信 `otto-dev` Profile 前先检查 Git blob 元数据大小再限量读取，超限或读取失败时标为 `trusted_base_ref_incomplete`，不回退工作区掩盖。
+- **平台与宿主兼容**：脚本与全套回归单测已在 Windows（Python 3.10+）实机通过，macOS/Linux 代码层面无平台假设、待实机验证；宿主不支持启动只读子 Agent 时，自动降级为当前会话独立只读复核并在报告中标注未隔离上下文。
 - **职责边界与配套技能**：只审已写代码与测试，不审未动工方案；探测到 `formal/*.tla` 与 `verify-*` 缺口时提示升级，从零设计 Sweep Grid、有界 TLA+ 或隔离实证收据请交由 [otto-formal-verify](https://github.com/Isaac-ingrid/otto-formal-verify)。
 
 ## 目录结构
@@ -193,7 +194,9 @@ otto-code-review/
 ├── scripts/
 │   └── review_helper.py             # 零依赖 Git Diff、越界、膨胀、换行翻写与验证资产采集脚本
 └── tests/
-    └── test_review_helper.py        # 7 项自动化回归测试
+    ├── fixtures/
+    │   └── profile-fixtures.json    # 共享 otto-dev Profile v1 行为夹具
+    └── test_review_helper.py        # 自动化回归测试
 ```
 
 ## 许可证
